@@ -1,4 +1,5 @@
 import { CACHE_NAME, STATIC_FILES } from "./shared/offline-cache.mjs";
+// color-optics-v8 includes the twisted-pair reference module.
 
 self.addEventListener("install", event => {
   event.waitUntil(

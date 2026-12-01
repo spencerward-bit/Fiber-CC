@@ -11,7 +11,6 @@ import {
   classifyFiberPreset,
   clearUnpinned,
   describeFiberDetail,
-  describePairDetail,
   describeRibbonMarks,
   fiberEdgeClass,
   locateFiber,
@@ -19,6 +18,17 @@ import {
   togglePin,
   tracerPattern
 } from "./shared/field-tools.mjs";
+import {
+  BLOCK_110_NOTES,
+  BLOCK_66_NOTES,
+  describePicPairDetail,
+  getBinderColors,
+  getBlock110Pairs,
+  getBlock66Pairs,
+  getPairColors,
+  locatePair,
+  superUnitsForPairs
+} from "./shared/twisted-pair.mjs";
 
 const tubeSizeSelect = document.getElementById("tube-size");
 let fibersPerTube = parseInt(tubeSizeSelect.value);
@@ -95,6 +105,17 @@ const pairBinderForm = document.getElementById("pair-jump");
 const pairLookupToggle = document.getElementById("pair-lookup-toggle");
 const pairMap = document.getElementById("pair-map");
 const pairInfoBar = document.getElementById("pair-info-bar");
+const pairBinderHint = document.getElementById("pair-binder-hint");
+const pairCableView = document.getElementById("pair-cable-view");
+const pairBlock66 = document.getElementById("pair-block66");
+const pairBlock110 = document.getElementById("pair-block110");
+const pairModeButtons = Array.from(document.querySelectorAll("[data-pair-mode]"));
+const block66Notes = document.getElementById("block66-notes");
+const block66Detail = document.getElementById("block66-detail");
+const block66Board = document.getElementById("block66-board");
+const block110Notes = document.getElementById("block110-notes");
+const block110Detail = document.getElementById("block110-detail");
+const block110Board = document.getElementById("block110-board");
 const ethernetCategorySelect = document.getElementById("ethernet-category");
 const ethernetTitle = document.getElementById("ethernet-title");
 const ethernetSummary = document.getElementById("ethernet-summary");
@@ -254,8 +275,7 @@ const RECENT_KEYS = {
 const pageHistory = [];
 const handledAuthUrls = new Set();
 
-const pairMajorColors = ["White", "Red", "Black", "Yellow", "Violet"];
-const pairMinorColors = ["Blue", "Orange", "Green", "Brown", "Slate"];
+const lightPairHeaderColors = new Set(["White", "Yellow", "Violet"]);
 const twistedPairColorMap = {
   White: "#F4F4F4",
   Blue: "#1F3CFF",
@@ -1573,34 +1593,99 @@ function renderCoaxDiagram(entry) {
   `;
 }
 
-function getBinderLabel(binderNumber) {
-  const major = pairMajorColors[Math.floor((binderNumber - 1) / pairMinorColors.length)];
-  const minor = pairMinorColors[(binderNumber - 1) % pairMinorColors.length];
-  return `${major}/${minor}`;
+function pairHeaderInk(colorName) {
+  return lightPairHeaderColors.has(colorName) ? "#111111" : "#FFFFFF";
 }
 
-function getPairColors(pairNumber) {
-  const major = pairMajorColors[Math.floor((pairNumber - 1) / pairMinorColors.length)];
-  const minor = pairMinorColors[(pairNumber - 1) % pairMinorColors.length];
-
-  return {
-    tipLabel: `${major}/${minor}`,
-    ringLabel: minor,
-    tipColor: twistedPairColorMap[major],
-    ringColor: twistedPairColorMap[minor]
-  };
+function ribbonVars(major, minor) {
+  return `--ribbon-major:${twistedPairColorMap[major]};--ribbon-minor:${twistedPairColorMap[minor]}`;
 }
 
-function closeAllBinders() {
-  document.querySelectorAll(".binder.open").forEach(binder =>
-    binder.classList.remove("open")
-  );
+function clearBinderPairs(binderDiv) {
+  const grid = binderDiv.querySelector(".pair-grid");
+  if (grid) {
+    grid.replaceChildren();
+  }
+  binderDiv.dataset.ready = "false";
+}
+
+function closeAllBinders(except) {
+  document.querySelectorAll(".binder.open").forEach(binder => {
+    if (binder === except) {
+      return;
+    }
+    binder.classList.remove("open");
+    clearBinderPairs(binder);
+  });
 }
 
 function clearActivePairs() {
   document.querySelectorAll(".pair-card").forEach(pair =>
     pair.classList.remove("active")
   );
+}
+
+function updateBinderHint(totalPairs) {
+  if (!pairBinderHint) {
+    return;
+  }
+
+  if (totalPairs > 600) {
+    const binderTotal = Math.ceil(totalPairs / 25);
+    pairBinderHint.textContent = `Binder is the overall number, 1–${binderTotal}. The info bar also shows the super-unit and the binder inside it.`;
+    pairBinderHint.classList.remove("hidden");
+    return;
+  }
+
+  pairBinderHint.textContent = "";
+  pairBinderHint.classList.add("hidden");
+}
+
+function ensureBinderPairs(binderDiv) {
+  if (!binderDiv || binderDiv.dataset.ready === "true") {
+    return;
+  }
+
+  const grid = binderDiv.querySelector(".pair-grid");
+  const overallBinder = parseInt(binderDiv.dataset.binder, 10);
+  const binderInSuper = parseInt(binderDiv.dataset.binderInSuper, 10);
+  const pairsInBinder = parseInt(binderDiv.dataset.pairCount, 10);
+  const binderColors = getBinderColors(binderInSuper);
+
+  for (let pairNumber = 1; pairNumber <= pairsInBinder; pairNumber += 1) {
+    const totalPair = (overallBinder - 1) * 25 + pairNumber;
+    const colors = getPairColors(pairNumber);
+    const pairCard = document.createElement("button");
+    pairCard.type = "button";
+    pairCard.className = "pair-card";
+    pairCard.dataset.binder = String(overallBinder);
+    pairCard.dataset.pair = String(pairNumber);
+    pairCard.dataset.totalPair = String(totalPair);
+    pairCard.innerHTML = `
+      <span class="binder-ribbon" style="${ribbonVars(binderColors.major, binderColors.minor)}" aria-hidden="true"></span>
+      <span class="pair-number">${pairNumber}</span>
+      <span class="pair-wire-wrap">
+        <span class="pair-wire left pair-wire-striped" style="background-color:${twistedPairColorMap[colors.tipBase]};--stripe:${twistedPairColorMap[colors.tipStripe]}">
+          <span class="wire-label">1</span>
+        </span>
+        <span class="pair-wire right pair-wire-striped" style="background-color:${twistedPairColorMap[colors.ringBase]};--stripe:${twistedPairColorMap[colors.ringStripe]}">
+          <span class="wire-label">2</span>
+        </span>
+      </span>
+      <span class="pair-meta">
+        <strong>Tip</strong>
+        <span>${colors.tipLabel}</span>
+        <strong>Ring</strong>
+        <span>${colors.ringLabel}</span>
+      </span>
+    `;
+    pairCard.addEventListener("click", () => {
+      selectPair(pairCard);
+    });
+    grid.appendChild(pairCard);
+  }
+
+  binderDiv.dataset.ready = "true";
 }
 
 function selectPair(target, options = {}) {
@@ -1612,24 +1697,27 @@ function selectPair(target, options = {}) {
   const binder = target.dataset.binder;
   const pair = target.dataset.pair;
   const totalPair = target.dataset.totalPair;
-  const binderNumber = parseInt(binder, 10);
-  const pairNumber = parseInt(pair, 10);
-  const binderDiv = target.closest(".binder");
-  const colors = getPairColors(pairNumber);
-  const detail = describePairDetail({
-    total: totalPair,
-    binder: binderNumber,
-    pair: pairNumber,
-    binderLabel: getBinderLabel(binderNumber),
-    binderPattern: tracerPattern(binderNumber, 25).label,
-    tipLabel: `${colors.tipLabel} stripe`,
-    ringLabel: `${colors.ringLabel} solid`
-  });
+  const binderDiv = pairMap.querySelector(`.binder[data-binder="${binder}"]`);
+
+  if (!binderDiv) {
+    return null;
+  }
 
   clearActivePairs();
-  closeAllBinders();
+  closeAllBinders(binderDiv);
+  ensureBinderPairs(binderDiv);
   binderDiv.classList.add("open");
-  target.classList.add("active");
+
+  const card = binderDiv.querySelector(`.pair-card[data-pair="${pair}"]`);
+  if (!card) {
+    return null;
+  }
+
+  card.classList.add("active");
+  const location = locatePair(Number(totalPair));
+  const detail = describePicPairDetail(location, {
+    showSuperUnit: parseInt(pairCountSelect.value, 10) > 600
+  });
   jumpBinderInput.value = binder;
   jumpPairInput.value = pair;
   jumpTotalPairInput.value = totalPair;
@@ -1644,90 +1732,81 @@ function selectPair(target, options = {}) {
     });
   }
 
-  scrollFieldTargetIntoView(target);
+  scrollFieldTargetIntoView(card);
   saveState();
-  return target;
+  return card;
 }
 
 function renderPairMap(totalPairs) {
-  pairMap.innerHTML = "";
-  const binderCount = Math.ceil(totalPairs / 25);
+  pairMap.replaceChildren();
+  updateBinderHint(totalPairs);
+  const showSuperUnit = totalPairs > 600;
 
-  for (let binderIndex = 0; binderIndex < binderCount; binderIndex++) {
-    const binderNumber = binderIndex + 1;
-    const binderLabel = getBinderLabel(binderNumber);
-    const binderMajorColor = binderLabel.split("/")[0];
-    const binderMinorColor = binderLabel.split("/")[1];
-    const binderPattern = tracerPattern(binderNumber, 25);
+  superUnitsForPairs(totalPairs).forEach(unit => {
+    const parent = document.createElement(showSuperUnit ? "section" : "div");
 
-    const binderDiv = document.createElement("div");
-    binderDiv.className = "binder";
-    binderDiv.style.borderColor = twistedPairColorMap[binderMajorColor];
-
-    const title = document.createElement("div");
-    title.className = `binder-title ${fiberEdgeClass(binderMajorColor)}`;
-    title.style.background = twistedPairColorMap[binderMajorColor];
-    title.style.color = binderMajorColor === "White" || binderMajorColor === "Yellow" ? "#111111" : "#FFFFFF";
-    title.innerHTML = `
-      <span class="binder-title-main">
-        <span class="tracer-chip tracer-${binderPattern.id}" title="${binderPattern.label}" aria-hidden="true"></span>
-        <span class="binder-title-label">Binder ${binderNumber} - ${binderLabel}</span>
-        <span class="tracer-chip-label">${binderPattern.short}</span>
-      </span>
-    `;
-
-    title.onclick = () => {
-      const isOpen = binderDiv.classList.contains("open");
-      closeAllBinders();
-      if (!isOpen) {
-        binderDiv.classList.add("open");
-      }
-    };
-
-    const grid = document.createElement("div");
-    grid.className = "pair-grid";
-
-    const pairsInThisBinder = Math.min(25, totalPairs - binderIndex * 25);
-
-    for (let pairIndex = 0; pairIndex < pairsInThisBinder; pairIndex++) {
-      const pairNumber = pairIndex + 1;
-      const totalPair = binderIndex * 25 + pairNumber;
-      const colors = getPairColors(pairNumber);
-
-      const pairCard = document.createElement("button");
-      pairCard.type = "button";
-      pairCard.className = "pair-card";
-      pairCard.dataset.binder = binderNumber;
-      pairCard.dataset.pair = pairNumber;
-      pairCard.dataset.totalPair = totalPair;
-      pairCard.innerHTML = `
-        <span class="binder-chip tracer-${binderPattern.id}" style="--chip:${twistedPairColorMap[binderMajorColor]};--stripe:${twistedPairColorMap[binderMinorColor]}" aria-hidden="true"></span>
-        <span class="pair-number">${pairNumber}</span>
-        <span class="pair-wire-wrap">
-          <span class="pair-wire left pair-wire-striped" style="background-color:${colors.tipColor};--stripe:${colors.ringColor}">
-            <span class="wire-label">1</span>
-          </span>
-          <span class="pair-wire right pair-wire-solid" style="background-color:${colors.ringColor}">
-            <span class="wire-label">2</span>
-          </span>
-        </span>
-        <span class="pair-meta">
-          <strong>Tip: ${colors.tipLabel}</strong>
-          Ring ${colors.ringLabel}
-        </span>
+    if (showSuperUnit) {
+      parent.className = "super-unit";
+      parent.dataset.superUnit = String(unit.number);
+      const heading = document.createElement("h3");
+      heading.className = `super-unit-title ${lightPairHeaderColors.has(unit.color) ? "edge-ink" : "edge-paper"}`;
+      heading.style.background = twistedPairColorMap[unit.color];
+      heading.style.color = pairHeaderInk(unit.color);
+      heading.innerHTML = `
+        <span>Super-Unit ${unit.number} · ${unit.color}</span>
+        <span class="super-unit-range">Pairs ${unit.pairStart}–${unit.pairEnd}</span>
       `;
-
-      pairCard.onclick = () => {
-        selectPair(pairCard);
-      };
-
-      grid.appendChild(pairCard);
+      parent.appendChild(heading);
     }
 
-    binderDiv.appendChild(title);
-    binderDiv.appendChild(grid);
-    pairMap.appendChild(binderDiv);
-  }
+    for (let offset = 0; offset < unit.binderCount; offset += 1) {
+      const binderInSuper = offset + 1;
+      const overallBinder = unit.binderStart + offset;
+      const binderColors = getBinderColors(binderInSuper);
+      const pairStart = (overallBinder - 1) * 25 + 1;
+      const pairsInBinder = Math.min(25, totalPairs - pairStart + 1);
+      const binderDiv = document.createElement("div");
+      binderDiv.className = "binder";
+      binderDiv.dataset.binder = String(overallBinder);
+      binderDiv.dataset.binderInSuper = String(binderInSuper);
+      binderDiv.dataset.superUnit = String(unit.number);
+      binderDiv.dataset.pairCount = String(pairsInBinder);
+      binderDiv.dataset.ready = "false";
+      binderDiv.style.borderColor = twistedPairColorMap[binderColors.major];
+
+      const title = document.createElement("div");
+      title.className = `binder-title ${fiberEdgeClass(binderColors.major)}`;
+      title.style.background = twistedPairColorMap[binderColors.major];
+      title.style.color = pairHeaderInk(binderColors.major);
+      const superLine = showSuperUnit
+        ? `<span class="binder-title-sub">Super-unit ${unit.number} binder ${binderInSuper}</span>`
+        : "";
+      title.innerHTML = `
+        <span class="binder-title-main">
+          <span class="binder-ribbon" style="${ribbonVars(binderColors.major, binderColors.minor)}" role="img" aria-label="${binderColors.label} binder ribbon"></span>
+          <span class="binder-title-copy">
+            <span class="binder-title-label">Binder ${overallBinder} · ${binderColors.label}</span>
+            ${superLine}
+          </span>
+        </span>
+      `;
+      title.addEventListener("click", () => {
+        const isOpen = binderDiv.classList.contains("open");
+        closeAllBinders();
+        if (!isOpen) {
+          ensureBinderPairs(binderDiv);
+          binderDiv.classList.add("open");
+        }
+      });
+
+      const grid = document.createElement("div");
+      grid.className = "pair-grid";
+      binderDiv.append(title, grid);
+      parent.appendChild(binderDiv);
+    }
+
+    pairMap.appendChild(parent);
+  });
 }
 
 function restoreSavedPairSelection(selectedTotalPair) {
@@ -1736,7 +1815,19 @@ function restoreSavedPairSelection(selectedTotalPair) {
     return;
   }
 
-  const target = document.querySelector(`.pair-card[data-total-pair="${selectedTotalPair}"]`);
+  const location = locatePair(Number(selectedTotalPair));
+  const binderDiv = location
+    ? pairMap.querySelector(`.binder[data-binder="${location.overallBinder}"]`)
+    : null;
+
+  if (!binderDiv) {
+    updatePairInfoBar();
+    saveState();
+    return;
+  }
+
+  ensureBinderPairs(binderDiv);
+  const target = binderDiv.querySelector(`.pair-card[data-total-pair="${selectedTotalPair}"]`);
 
   if (!target) {
     updatePairInfoBar();
@@ -2354,6 +2445,15 @@ pairCountSelect.addEventListener("change", () => {
 
 resetPairBtn.addEventListener("click", resetTwistedPairPage);
 
+pairModeButtons.forEach(button => {
+  button.addEventListener("click", () => {
+    setPairMode(button.dataset.pairMode);
+  });
+});
+
+render66Block();
+render110Block();
+
 fiberPresetButtons.forEach(button => {
   button.addEventListener("click", () => {
     onFiberPreset(parseInt(button.dataset.fiberPreset, 10));
@@ -2547,10 +2647,10 @@ function jumpToTotalPair({ notify }) {
   }
 
   configurePairMap(nextPairCount);
+  setPairMode("cable");
 
-  const binder = Math.ceil(totalPair / 25);
-  const pair = ((totalPair - 1) % 25) + 1;
-  const target = document.querySelector(`.pair-card[data-binder="${binder}"][data-pair="${pair}"]`);
+  const location = locatePair(totalPair);
+  const target = pairCardForLocation(location);
 
   if (!target) {
     if (notify) {
@@ -2587,8 +2687,9 @@ function jumpToBinderPair() {
   }
 
   configurePairMap(nextPairCount);
+  setPairMode("cable");
 
-  const target = document.querySelector(`.pair-card[data-binder="${binder}"][data-pair="${pair}"]`);
+  const target = pairCardForLocation(locatePair(totalPair));
 
   if (!target) {
     alert("That pair does not exist.");
@@ -2596,6 +2697,225 @@ function jumpToBinderPair() {
   }
 
   selectPair(target);
+}
+
+function pairCardForLocation(location) {
+  if (!location) {
+    return null;
+  }
+
+  const binderDiv = pairMap.querySelector(`.binder[data-binder="${location.overallBinder}"]`);
+  if (!binderDiv) {
+    return null;
+  }
+
+  ensureBinderPairs(binderDiv);
+  return binderDiv.querySelector(`.pair-card[data-pair="${location.pair}"]`);
+}
+
+function setPairMode(mode) {
+  const next = mode === "block66" || mode === "block110" ? mode : "cable";
+  if (pairCableView) {
+    pairCableView.classList.toggle("hidden", next !== "cable");
+  }
+  if (pairBlock66) {
+    pairBlock66.classList.toggle("hidden", next !== "block66");
+  }
+  if (pairBlock110) {
+    pairBlock110.classList.toggle("hidden", next !== "block110");
+  }
+  pairModeButtons.forEach(button => {
+    const active = button.dataset.pairMode === next;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-selected", String(active));
+  });
+}
+
+function renderBlockNotes(container, notes) {
+  if (!container) {
+    return;
+  }
+
+  container.replaceChildren();
+  const title = document.createElement("p");
+  title.className = "block-notes-title";
+  title.textContent = "Field notes";
+  container.appendChild(title);
+  notes.forEach(text => {
+    const paragraph = document.createElement("p");
+    paragraph.textContent = text;
+    container.appendChild(paragraph);
+  });
+}
+
+function fillBlockDetail(container, rows) {
+  if (!container) {
+    return;
+  }
+
+  container.replaceChildren();
+  const list = document.createElement("dl");
+  list.className = "info-facts";
+  rows.forEach(row => {
+    const term = document.createElement("dt");
+    term.textContent = row.label;
+    const value = document.createElement("dd");
+    value.textContent = row.value;
+    list.append(term, value);
+  });
+  container.appendChild(list);
+}
+
+function wireSwatch(base, stripe) {
+  const swatch = document.createElement("span");
+  swatch.className = "wire-swatch";
+  swatch.style.backgroundColor = twistedPairColorMap[base];
+  swatch.style.setProperty("--stripe", twistedPairColorMap[stripe]);
+  swatch.setAttribute("aria-hidden", "true");
+  return swatch;
+}
+
+function render66Block() {
+  if (!block66Board) {
+    return;
+  }
+
+  renderBlockNotes(block66Notes, BLOCK_66_NOTES);
+  block66Board.replaceChildren();
+
+  getBlock66Pairs().forEach(entry => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "block66-pair";
+    button.dataset.pair = String(entry.pair);
+
+    const label = document.createElement("span");
+    label.className = "block66-pair-label";
+    label.textContent = `Pair ${entry.pair}`;
+
+    const tipRow = document.createElement("span");
+    tipRow.className = "block66-row";
+    const tipPos = document.createElement("span");
+    tipPos.className = "block66-pos";
+    tipPos.textContent = `Row ${entry.tipRow}`;
+    const tipName = document.createElement("span");
+    tipName.className = "block66-name";
+    tipName.textContent = `Tip ${entry.tipLabel}`;
+    tipRow.append(tipPos, wireSwatch(entry.tipBase, entry.tipStripe), tipName);
+
+    const ringRow = document.createElement("span");
+    ringRow.className = "block66-row";
+    const ringPos = document.createElement("span");
+    ringPos.className = "block66-pos";
+    ringPos.textContent = `Row ${entry.ringRow}`;
+    const ringName = document.createElement("span");
+    ringName.className = "block66-name";
+    ringName.textContent = `Ring ${entry.ringLabel}`;
+    ringRow.append(ringPos, wireSwatch(entry.ringBase, entry.ringStripe), ringName);
+
+    button.append(label, tipRow, ringRow);
+    button.addEventListener("click", () => select66Pair(entry.pair));
+    block66Board.appendChild(button);
+  });
+}
+
+function select66Pair(pairNumber) {
+  const entry = getBlock66Pairs().find(item => item.pair === pairNumber);
+  if (!entry) {
+    return;
+  }
+
+  block66Board.querySelectorAll(".block66-pair").forEach(node => {
+    node.classList.toggle("is-selected", Number(node.dataset.pair) === pairNumber);
+  });
+  fillBlockDetail(block66Detail, [
+    { label: "Pair #", value: String(entry.pair) },
+    { label: "Rows", value: `${entry.tipRow} and ${entry.ringRow}` },
+    { label: "Tip", value: entry.tipLabel },
+    { label: "Ring", value: entry.ringLabel }
+  ]);
+  block66Board.querySelector(".block66-pair.is-selected")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
+function render110Block() {
+  if (!block110Board) {
+    return;
+  }
+
+  renderBlockNotes(block110Notes, BLOCK_110_NOTES);
+  block110Board.replaceChildren();
+  const groups = new Map();
+
+  getBlock110Pairs().forEach(entry => {
+    if (!groups.has(entry.group)) {
+      groups.set(entry.group, []);
+    }
+    groups.get(entry.group).push(entry);
+  });
+
+  groups.forEach((pairs, group) => {
+    const section = document.createElement("section");
+    section.className = "block110-group";
+    const title = document.createElement("h3");
+    title.className = "block110-group-title";
+    title.textContent = group;
+    title.style.borderBottomColor = twistedPairColorMap[group];
+    title.style.color = pairHeaderInk(group);
+    title.style.background = twistedPairColorMap[group];
+    const row = document.createElement("div");
+    row.className = "block110-pairs";
+
+    pairs.forEach(entry => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "block110-pair";
+      button.dataset.pair = String(entry.pair);
+      const number = document.createElement("span");
+      number.className = "block110-pair-no";
+      number.textContent = String(entry.pair);
+      const slots = document.createElement("span");
+      slots.className = "block110-slots";
+
+      const tipSlot = document.createElement("span");
+      tipSlot.className = "block110-slot";
+      const tipIndex = document.createElement("span");
+      tipIndex.textContent = String(entry.tipSlot);
+      tipSlot.append(wireSwatch(entry.tipBase, entry.tipStripe), tipIndex);
+
+      const ringSlot = document.createElement("span");
+      ringSlot.className = "block110-slot";
+      const ringIndex = document.createElement("span");
+      ringIndex.textContent = String(entry.ringSlot);
+      ringSlot.append(wireSwatch(entry.ringBase, entry.ringStripe), ringIndex);
+
+      slots.append(tipSlot, ringSlot);
+      button.append(number, slots);
+      button.addEventListener("click", () => select110Pair(entry.pair));
+      row.appendChild(button);
+    });
+
+    section.append(title, row);
+    block110Board.appendChild(section);
+  });
+}
+
+function select110Pair(pairNumber) {
+  const entry = getBlock110Pairs().find(item => item.pair === pairNumber);
+  if (!entry) {
+    return;
+  }
+
+  block110Board.querySelectorAll(".block110-pair").forEach(node => {
+    node.classList.toggle("is-selected", Number(node.dataset.pair) === pairNumber);
+  });
+  fillBlockDetail(block110Detail, [
+    { label: "Pair #", value: String(entry.pair) },
+    { label: "Group", value: entry.group },
+    { label: "Slots", value: `${entry.tipSlot} and ${entry.ringSlot}` },
+    { label: "Tip", value: entry.tipLabel },
+    { label: "Ring", value: entry.ringLabel }
+  ]);
+  block110Board.querySelector(".block110-pair.is-selected")?.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
 function bindLookupToggle(button, panel) {

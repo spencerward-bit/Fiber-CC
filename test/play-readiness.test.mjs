@@ -60,7 +60,7 @@ test("manifest, service worker, and Android target match the closed-test build",
   const worker = read("service-worker.js");
   const cache = read("shared/offline-cache.mjs");
   assert.match(worker, /offline-cache\.mjs/);
-  assert.match(cache, /color-optics-v7/);
+  assert.match(cache, /color-optics-v8/);
   for (const page of [
     "fiber-color-code.html",
     "twisted-pair-color-code.html",

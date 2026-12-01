@@ -1,4 +1,4 @@
-const CACHE_NAME = "color-optics-v5";
+const CACHE_NAME = "color-optics-v6";
 const STATIC_FILES = [
   "./",
   "./index.html",

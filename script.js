@@ -6,6 +6,19 @@
   nativeAccountCopy,
 } from "./shared/billing-policy.mjs";
 import { parseAuthCallbackUrl } from "./shared/native-auth.mjs";
+import {
+  FIBER_PRESETS,
+  classifyFiberPreset,
+  clearUnpinned,
+  describeFiberDetail,
+  describePairDetail,
+  describeRibbonMarks,
+  fiberEdgeClass,
+  locateFiber,
+  rememberLookup,
+  togglePin,
+  tracerPattern
+} from "./shared/field-tools.mjs";
 
 const tubeSizeSelect = document.getElementById("tube-size");
 let fibersPerTube = parseInt(tubeSizeSelect.value);
@@ -58,10 +71,16 @@ const infoBar = document.getElementById("info-bar");
 const fiberCountSelect = document.getElementById("fiber-count");
 const jumpTubeInput = document.getElementById("jump-tube");
 const jumpFiberInput = document.getElementById("jump-fiber");
-const jumpBtn = document.getElementById("jump-btn");
 const jumpTotalInput = document.getElementById("jump-total");
-const jumpTotalBtn = document.getElementById("jump-total-btn");
 const resetBtn = document.getElementById("reset-btn");
+const fiberTotalForm = document.getElementById("fiber-total-form");
+const fiberTubeForm = document.getElementById("quick-jump");
+const fiberLookupToggle = document.getElementById("fiber-lookup-toggle");
+const fiberPresetMore = document.getElementById("fiber-preset-more");
+const fiberCountWrap = document.getElementById("fiber-count-wrap");
+const fiberPresetButtons = Array.from(document.querySelectorAll("[data-fiber-preset]"));
+const themeToggle = document.getElementById("theme-toggle");
+const offlineStatus = document.getElementById("offline-status");
 const fiberSequenceButtons = Array.from(document.querySelectorAll("[data-fiber-sequence]"));
 const fiberSequenceTitle = document.getElementById("fiber-sequence-title");
 const fiberSequenceDescription = document.getElementById("fiber-sequence-description");
@@ -69,10 +88,11 @@ const fiberSequencePreview = document.getElementById("fiber-sequence-preview");
 const pairCountSelect = document.getElementById("pair-count");
 const jumpBinderInput = document.getElementById("jump-binder");
 const jumpPairInput = document.getElementById("jump-pair");
-const jumpPairBtn = document.getElementById("jump-pair-btn");
 const jumpTotalPairInput = document.getElementById("jump-total-pair");
-const jumpTotalPairBtn = document.getElementById("jump-total-pair-btn");
 const resetPairBtn = document.getElementById("reset-pair-btn");
+const pairTotalForm = document.getElementById("pair-total-form");
+const pairBinderForm = document.getElementById("pair-jump");
+const pairLookupToggle = document.getElementById("pair-lookup-toggle");
 const pairMap = document.getElementById("pair-map");
 const pairInfoBar = document.getElementById("pair-info-bar");
 const ethernetCategorySelect = document.getElementById("ethernet-category");
@@ -224,6 +244,13 @@ let currentAccess = {
 let pendingCheckoutAccessRefresh = false;
 let pendingAuthCallbackType = "";
 let accountDeletionInProgress = false;
+let fiberJumpTimer = 0;
+let pairJumpTimer = 0;
+const THEME_STORAGE_KEY = "colorOpticsTheme";
+const RECENT_KEYS = {
+  fiber: "colorOpticsRecentFibers",
+  pair: "colorOpticsRecentPairs"
+};
 const pageHistory = [];
 const handledAuthUrls = new Set();
 
@@ -544,6 +571,7 @@ const fiberSequenceMeta = {
 
 const defaultState = {
   currentPage: "page-1",
+  theme: "dark",
   fiberSequence: "12",
   fiberCount: fiberCountSelect.value,
   tubeSize: tubeSizeSelect.value,
@@ -566,6 +594,7 @@ function getCurrentState() {
 
   return {
     currentPage: currentPageId,
+    theme: document.documentElement.dataset.theme === "sunlight" ? "sunlight" : "dark",
     fiberSequence: activeFiberSequence,
     fiberCount: fiberCountSelect.value,
     tubeSize: tubeSizeSelect.value,
@@ -736,6 +765,8 @@ function setFiberSequence(nextSequence, options = {}) {
     updateInfoBar();
   }
 
+  updateFiberPresetUI();
+
   if (shouldSave) {
     saveState();
   }
@@ -756,8 +787,41 @@ function loadState() {
   }
 }
 
-function updateInfoBar(message = "Tap a fiber to view tube, fiber, and color details") {
-  infoBar.textContent = message;
+function fillInfoBar(bar, detail, emptyLabel) {
+  if (!bar) {
+    return;
+  }
+
+  bar.replaceChildren();
+
+  if (!detail) {
+    bar.textContent = emptyLabel;
+    return;
+  }
+
+  const title = document.createElement("p");
+  title.className = "info-title";
+  title.textContent = detail.title;
+
+  const list = document.createElement("dl");
+  list.className = "info-facts";
+  detail.rows.forEach(row => {
+    const term = document.createElement("dt");
+    term.textContent = row.label;
+    const value = document.createElement("dd");
+    value.textContent = row.value;
+    list.append(term, value);
+  });
+
+  bar.append(title, list);
+}
+
+function updateInfoBar(message = "Tap a fiber") {
+  fillInfoBar(infoBar, null, message);
+}
+
+function updatePairInfoBar(message = "Tap a pair") {
+  fillInfoBar(pairInfoBar, null, message);
 }
 
 function getRequestedPageFromUrl() {
@@ -1018,6 +1082,7 @@ function refreshFiberControls(accessMessage = "") {
 
   fiberCountSelect.value = String(clampedFiberCount);
   syncTubeSizeOptions(clampedFiberCount, tubeSizeSelect.value);
+  updateFiberPresetUI();
 
   if (isPremiumAccess()) {
     fiberAccessNote.classList.add("hidden");
@@ -1365,33 +1430,53 @@ function clearActiveFibers() {
   );
 }
 
-function selectFiber(target) {
+function selectFiber(target, options = {}) {
   if (!target) {
     return null;
   }
 
+  const shouldRecord = options.recordRecent !== false;
   const tubeDiv = target.closest(".tube");
   const tube = target.dataset.tube;
   const fiber = target.dataset.fiber;
   const total = target.dataset.total;
+  const tubeNumber = parseInt(tube, 10);
+  const fiberNumber = parseInt(fiber, 10);
+  const unitLabel = activeFiberSequence === "16" ? "Ribbon" : "Tube";
+  const { tubeColor, fiberColor } = getFiberColorName(tubeNumber, fiberNumber);
+  const detail = describeFiberDetail({
+    total,
+    tube: tubeNumber,
+    fiber: fiberNumber,
+    tubeColor,
+    fiberColor,
+    tubePattern: tracerPattern(tubeNumber, getActiveFiberSequence().length).label,
+    fiberPattern: tracerPattern(fiberNumber, getFiberRowSize()).label,
+    ribbonMarks: describeRibbonMarks(tubeNumber),
+    unitLabel
+  });
 
   clearActiveFibers();
   closeAllTubes();
   tubeDiv.classList.add("open");
   target.classList.add("active");
-  target.scrollIntoView({ behavior: "smooth", block: "center" });
   jumpTubeInput.value = tube;
   jumpFiberInput.value = fiber;
   jumpTotalInput.value = total;
+  fillInfoBar(infoBar, detail, "Tap a fiber");
 
-  const { tubeColor, fiberColor } = getFiberColorName(parseInt(tube, 10), parseInt(fiber, 10));
-  updateInfoBar(`Total Fiber ${total} - Tube ${tube} (${tubeColor}), Fiber ${fiber} (${fiberColor})`);
+  if (shouldRecord) {
+    recordRecent("fiber", {
+      id: `fiber:${total}`,
+      total: Number(total),
+      label: String(total),
+      detail: detail.rows.map(row => `${row.label} ${row.value}`).join(" · ")
+    });
+  }
+
+  scrollFieldTargetIntoView(target);
   saveState();
   return target;
-}
-
-function updatePairInfoBar(message = "Tap a pair") {
-  pairInfoBar.textContent = message;
 }
 
 function renderEthernetDiagram(entry) {
@@ -1518,26 +1603,48 @@ function clearActivePairs() {
   );
 }
 
-function selectPair(target) {
+function selectPair(target, options = {}) {
   if (!target) {
     return null;
   }
 
+  const shouldRecord = options.recordRecent !== false;
   const binder = target.dataset.binder;
   const pair = target.dataset.pair;
   const totalPair = target.dataset.totalPair;
+  const binderNumber = parseInt(binder, 10);
+  const pairNumber = parseInt(pair, 10);
   const binderDiv = target.closest(".binder");
+  const colors = getPairColors(pairNumber);
+  const detail = describePairDetail({
+    total: totalPair,
+    binder: binderNumber,
+    pair: pairNumber,
+    binderLabel: getBinderLabel(binderNumber),
+    binderPattern: tracerPattern(binderNumber, 25).label,
+    tipLabel: `${colors.tipLabel} stripe`,
+    ringLabel: `${colors.ringLabel} solid`
+  });
 
   clearActivePairs();
   closeAllBinders();
   binderDiv.classList.add("open");
   target.classList.add("active");
-  target.scrollIntoView({ behavior: "smooth", block: "center" });
   jumpBinderInput.value = binder;
   jumpPairInput.value = pair;
   jumpTotalPairInput.value = totalPair;
+  fillInfoBar(pairInfoBar, detail, "Tap a pair");
 
-  updatePairInfoBar(`Total Pair ${totalPair} - Binder ${binder}, Pair ${pair}`);
+  if (shouldRecord) {
+    recordRecent("pair", {
+      id: `pair:${totalPair}`,
+      total: Number(totalPair),
+      label: String(totalPair),
+      detail: detail.rows.map(row => `${row.label} ${row.value}`).join(" · ")
+    });
+  }
+
+  scrollFieldTargetIntoView(target);
   saveState();
   return target;
 }
@@ -1550,16 +1657,24 @@ function renderPairMap(totalPairs) {
     const binderNumber = binderIndex + 1;
     const binderLabel = getBinderLabel(binderNumber);
     const binderMajorColor = binderLabel.split("/")[0];
+    const binderMinorColor = binderLabel.split("/")[1];
+    const binderPattern = tracerPattern(binderNumber, 25);
 
     const binderDiv = document.createElement("div");
     binderDiv.className = "binder";
     binderDiv.style.borderColor = twistedPairColorMap[binderMajorColor];
 
     const title = document.createElement("div");
-    title.className = "binder-title";
-    title.textContent = `Binder ${binderNumber} - ${binderLabel}`;
+    title.className = `binder-title ${fiberEdgeClass(binderMajorColor)}`;
     title.style.background = twistedPairColorMap[binderMajorColor];
     title.style.color = binderMajorColor === "White" || binderMajorColor === "Yellow" ? "#111111" : "#FFFFFF";
+    title.innerHTML = `
+      <span class="binder-title-main">
+        <span class="tracer-chip tracer-${binderPattern.id}" title="${binderPattern.label}" aria-hidden="true"></span>
+        <span class="binder-title-label">Binder ${binderNumber} - ${binderLabel}</span>
+        <span class="tracer-chip-label">${binderPattern.short}</span>
+      </span>
+    `;
 
     title.onclick = () => {
       const isOpen = binderDiv.classList.contains("open");
@@ -1586,12 +1701,13 @@ function renderPairMap(totalPairs) {
       pairCard.dataset.pair = pairNumber;
       pairCard.dataset.totalPair = totalPair;
       pairCard.innerHTML = `
+        <span class="binder-chip tracer-${binderPattern.id}" style="--chip:${twistedPairColorMap[binderMajorColor]};--stripe:${twistedPairColorMap[binderMinorColor]}" aria-hidden="true"></span>
         <span class="pair-number">${pairNumber}</span>
         <span class="pair-wire-wrap">
-          <span class="pair-wire left" style="background:${colors.tipColor}">
+          <span class="pair-wire left pair-wire-striped" style="background-color:${colors.tipColor};--stripe:${colors.ringColor}">
             <span class="wire-label">1</span>
           </span>
-          <span class="pair-wire right" style="background:${colors.ringColor}">
+          <span class="pair-wire right pair-wire-solid" style="background-color:${colors.ringColor}">
             <span class="wire-label">2</span>
           </span>
         </span>
@@ -1628,7 +1744,7 @@ function restoreSavedPairSelection(selectedTotalPair) {
     return;
   }
 
-  selectPair(target);
+  selectPair(target, { recordRecent: false });
 }
 
 function renderMap(totalFibers) {
@@ -1641,19 +1757,23 @@ function renderMap(totalFibers) {
   for (let tubeIndex = 0; tubeIndex < tubeCount; tubeIndex++) {
     const tubeColor = activeSequenceColors[tubeIndex % activeSequenceColors.length];
     const tubeTextColor = darkColors.has(tubeColor) ? "#FFFFFF" : "#111111";
+    const tubeNumber = tubeIndex + 1;
+    const tubePattern = tracerPattern(tubeNumber, activeSequenceColors.length);
+    const unitLabel = activeFiberSequence === "16" ? "Ribbon" : "Tube";
 
     const tubeDiv = document.createElement("div");
     tubeDiv.className = "tube";
     tubeDiv.style.borderColor = fiberColorMap[tubeColor];
 
     const title = document.createElement("div");
-    title.className = "tube-title";
+    title.className = `tube-title ${fiberEdgeClass(tubeColor)}`;
     title.style.background = fiberColorMap[tubeColor];
     title.style.color = tubeTextColor;
-    const tubeNumber = tubeIndex + 1;
     title.innerHTML = `
-      <span class="tube-title-label">Tube ${tubeNumber} - ${tubeColor}</span>
+      <span class="tube-title-label">${unitLabel} ${tubeNumber} - ${tubeColor}</span>
       <span class="tube-title-right">
+        <span class="tracer-chip tracer-${tubePattern.id}" title="${tubePattern.label}" aria-hidden="true"></span>
+        <span class="tracer-chip-label">${tubePattern.short}</span>
         <span class="tube-ribbon-set">${getTubeRibbonMarkup(tubeNumber)}</span>
         <span class="tube-title-chevron" aria-hidden="true"></span>
       </span>
@@ -1682,24 +1802,22 @@ function renderMap(totalFibers) {
       }
 
       const fiberColor = activeSequenceColors[fiberIndex % activeSequenceColors.length];
+      const fiberNumberInTube = fiberIndex + 1;
+      const fiberPattern = tracerPattern(fiberNumberInTube, rowSize);
 
       const fiber = document.createElement("div");
-      fiber.className = `fiber color-${fiberColor.toLowerCase()}`;
+      fiber.className = `fiber color-${fiberColor.toLowerCase()} ${fiberEdgeClass(fiberColor)} tracer-${fiberPattern.id}`;
       fiber.dataset.tube = tubeIndex + 1;
       fiber.dataset.fiber = fiberIndex + 1;
       fiber.dataset.total =
         tubeIndex * fibersPerTube + fiberIndex + 1;
+      fiber.dataset.tracer = fiberPattern.label;
+      fiber.title = `${fiberColor} · ${fiberPattern.label}`;
 
       fiber.style.background = fiberColorMap[fiberColor];
       fiber.textContent = fiberIndex + 1;
 
-      // Fiber hash marks
-      const fiberNumberInTube = fiberIndex + 1;
-      if (fiberNumberInTube > rowSize && fiberNumberInTube <= rowSize * 2) {
-        fiber.classList.add("hash-1");
-      } else if (fiberNumberInTube > rowSize * 2 && fiberNumberInTube <= rowSize * 3) {
-        fiber.classList.add("hash-2");
-      } else if (fiberNumberInTube > rowSize * 3) {
+      if (fiberNumberInTube > rowSize * 3) {
         const rowNumber = Math.ceil(fiberNumberInTube / rowSize);
         fiber.classList.add("roman-marker");
         fiber.dataset.rowMarker = toRomanNumeral(rowNumber);
@@ -1730,7 +1848,7 @@ function restoreSavedSelection(selectedTotal) {
     return;
   }
 
-  selectFiber(target);
+  selectFiber(target, { recordRecent: false });
 }
 
 function applyState(state) {
@@ -1745,6 +1863,7 @@ function applyState(state) {
     : allowedEthernetCategories[0];
   const nextCoaxType = coaxCatalog[state.coaxType] ? state.coaxType : defaultState.coaxType;
 
+  applyTheme(state.theme, { shouldSave: false });
   setCurrentPage(state.currentPage, false, { recordHistory: false });
   activeFiberSequence = nextFiberSequence;
   rebuildTubeSizeOptions(nextFiberSequence);
@@ -1761,6 +1880,9 @@ function applyState(state) {
   coaxTypeSelect.value = nextCoaxType;
 
   syncTubeSizeOptions(totalFibers, state.tubeSize);
+  if (!FIBER_PRESETS.includes(totalFibers)) {
+    fiberCountWrap.classList.remove("hidden");
+  }
   refreshFiberControls();
   refreshPairControls();
   refreshEthernetControls();
@@ -1771,6 +1893,8 @@ function applyState(state) {
   restoreSavedPairSelection(state.selectedTotalPair);
   renderEthernetDiagram(ethernetCatalog[ethernetCategory] ?? ethernetCatalog.cat1);
   renderCoaxDiagram(coaxCatalog[nextCoaxType] ?? coaxCatalog.rg59);
+  renderRecentList("fiber");
+  renderRecentList("pair");
 }
 
 function configureMap(totalFibers, preferredTubeSize) {
@@ -2154,6 +2278,10 @@ fiberCountSelect.addEventListener("change", () => {
   syncTubeSizeOptions(totalFibers);
   renderMap(totalFibers);
   updateInfoBar();
+  if (!FIBER_PRESETS.includes(totalFibers)) {
+    fiberCountWrap.classList.remove("hidden");
+  }
+  updateFiberPresetUI();
   saveState();
 });
 
@@ -2172,14 +2300,170 @@ fiberSequenceButtons.forEach(button => {
 
 jumpTubeInput.addEventListener("input", saveState);
 jumpFiberInput.addEventListener("input", saveState);
-jumpTotalInput.addEventListener("input", saveState);
 jumpBinderInput.addEventListener("input", saveState);
 jumpPairInput.addEventListener("input", saveState);
-jumpTotalPairInput.addEventListener("input", saveState);
 
-jumpBtn.addEventListener("click", () => {
-  const tube = parseInt(jumpTubeInput.value);
-  const fiber = parseInt(jumpFiberInput.value);
+jumpTotalInput.addEventListener("input", () => {
+  saveState();
+  window.clearTimeout(fiberJumpTimer);
+  fiberJumpTimer = window.setTimeout(() => {
+    jumpToTotalFiber({ notify: false });
+  }, 320);
+});
+
+jumpTotalPairInput.addEventListener("input", () => {
+  saveState();
+  window.clearTimeout(pairJumpTimer);
+  pairJumpTimer = window.setTimeout(() => {
+    jumpToTotalPair({ notify: false });
+  }, 320);
+});
+
+fiberTotalForm.addEventListener("submit", event => {
+  event.preventDefault();
+  window.clearTimeout(fiberJumpTimer);
+  jumpToTotalFiber({ notify: true });
+});
+
+fiberTubeForm.addEventListener("submit", event => {
+  event.preventDefault();
+  jumpToTubeFiber();
+});
+
+pairTotalForm.addEventListener("submit", event => {
+  event.preventDefault();
+  window.clearTimeout(pairJumpTimer);
+  jumpToTotalPair({ notify: true });
+});
+
+pairBinderForm.addEventListener("submit", event => {
+  event.preventDefault();
+  jumpToBinderPair();
+});
+
+bindLookupToggle(fiberLookupToggle, fiberTubeForm);
+bindLookupToggle(pairLookupToggle, pairBinderForm);
+
+resetBtn.addEventListener("click", resetFiberPage);
+
+pairCountSelect.addEventListener("change", () => {
+  configurePairMap(parseInt(pairCountSelect.value));
+  updatePairInfoBar();
+  saveState();
+});
+
+resetPairBtn.addEventListener("click", resetTwistedPairPage);
+
+fiberPresetButtons.forEach(button => {
+  button.addEventListener("click", () => {
+    onFiberPreset(parseInt(button.dataset.fiberPreset, 10));
+  });
+});
+
+fiberPresetMore.addEventListener("click", () => {
+  fiberCountWrap.classList.toggle("hidden");
+  updateFiberPresetUI();
+});
+
+themeToggle.addEventListener("click", () => {
+  const next = document.documentElement.dataset.theme === "sunlight" ? "dark" : "sunlight";
+  applyTheme(next, { shouldSave: true });
+  syncHeaderOffset();
+});
+
+document.getElementById("fiber-recent-clear").addEventListener("click", () => {
+  writeRecents("fiber", clearUnpinned(readRecents("fiber")));
+});
+
+document.getElementById("pair-recent-clear").addEventListener("click", () => {
+  writeRecents("pair", clearUnpinned(readRecents("pair")));
+});
+
+window.addEventListener("resize", syncHeaderOffset);
+window.addEventListener("online", renderOfflineStatus);
+window.addEventListener("offline", renderOfflineStatus);
+
+if (navigator.serviceWorker) {
+  navigator.serviceWorker.ready.then(() => {
+    renderOfflineStatus();
+  }).catch(() => {
+    renderOfflineStatus();
+  });
+  navigator.serviceWorker.addEventListener("controllerchange", renderOfflineStatus);
+}
+
+syncHeaderOffset();
+renderOfflineStatus();
+
+ethernetCategorySelect.addEventListener("change", () => {
+  renderEthernetDiagram(ethernetCatalog[ethernetCategorySelect.value]);
+  saveState();
+});
+
+coaxTypeSelect.addEventListener("change", () => {
+  renderCoaxDiagram(coaxCatalog[coaxTypeSelect.value]);
+  saveState();
+});
+
+function showFiberLimit(message) {
+  fiberAccessNote.classList.remove("hidden");
+  fiberAccessCopy.textContent = message;
+}
+
+function showPairLimit(message) {
+  pairAccessNote.classList.remove("hidden");
+  pairAccessCopy.textContent = message;
+}
+
+function jumpToTotalFiber({ notify }) {
+  const total = parseInt(jumpTotalInput.value, 10);
+  const nextCableSize = findSmallestSizeAtLeast(cableSizes, total);
+  const tubeSizes = getTubeSizesForSequence();
+  const selectedTubeSize = parseInt(tubeSizeSelect.value, 10);
+  const defaultTubeSize = tubeSizes[0] ?? (activeFiberSequence === "16" ? 16 : 12);
+
+  if (!total || total < 1) {
+    if (notify) {
+      alert("Enter a valid total fiber number.");
+    }
+    return false;
+  }
+
+  if (!nextCableSize) {
+    if (notify) {
+      alert("That total fiber number is larger than the available cable sizes.");
+    }
+    return false;
+  }
+
+  if (!isPremiumAccess() && total > FREE_ACCESS_LIMITS.maxFiberCable) {
+    showFiberLimit(`Free access includes Fiber cables up to ${FREE_ACCESS_LIMITS.maxFiberCable}ct. Premium unlocks larger cable counts.`);
+    if (notify) {
+      alert("That total fiber number requires premium Fiber access.");
+    }
+    return false;
+  }
+
+  configureMap(nextCableSize, selectedTubeSize || defaultTubeSize);
+  updateFiberPresetUI();
+
+  const { tube, fiber } = locateFiber(total, fibersPerTube);
+  const target = document.querySelector(`.fiber[data-tube="${tube}"][data-fiber="${fiber}"]`);
+
+  if (!target) {
+    if (notify) {
+      alert("That fiber does not exist");
+    }
+    return false;
+  }
+
+  selectFiber(target);
+  return true;
+}
+
+function jumpToTubeFiber() {
+  const tube = parseInt(jumpTubeInput.value, 10);
+  const fiber = parseInt(jumpFiberInput.value, 10);
   const tubeSizes = getTubeSizesForSequence();
   const freeTubeLimit = getFreeAllowedTubeSizes()[0] ?? tubeSizes[0] ?? 12;
 
@@ -2189,8 +2473,7 @@ jumpBtn.addEventListener("click", () => {
   }
 
   if (!isPremiumAccess() && fiber > freeTubeLimit) {
-    fiberAccessNote.classList.remove("hidden");
-    fiberAccessNote.textContent = `Free access only includes ${freeTubeLimit}ct ${activeFiberSequence === "16" ? "ribbons" : "tubes"}. Premium unlocks larger tube sizes.`;
+    showFiberLimit(`Free access only includes ${freeTubeLimit}ct ${activeFiberSequence === "16" ? "ribbons" : "tubes"}. Premium unlocks larger tube sizes.`);
     alert(`Free access only includes ${freeTubeLimit}ct ${activeFiberSequence === "16" ? "ribbons" : "tubes"}.`);
     return;
   }
@@ -2203,8 +2486,7 @@ jumpBtn.addEventListener("click", () => {
   }
 
   if (!isPremiumAccess() && !getFreeAllowedTubeSizes().includes(nextTubeSize)) {
-    fiberAccessNote.classList.remove("hidden");
-    fiberAccessNote.textContent = "Free access only includes the base tube size for each sequence. Premium unlocks larger tube sizes.";
+    showFiberLimit("Free access only includes the base tube size for each sequence. Premium unlocks larger tube sizes.");
     alert("That jump requires a premium tube size.");
     return;
   }
@@ -2218,17 +2500,15 @@ jumpBtn.addEventListener("click", () => {
   }
 
   if (!isPremiumAccess() && requiredTotal > FREE_ACCESS_LIMITS.maxFiberCable) {
-    fiberAccessNote.classList.remove("hidden");
-    fiberAccessNote.textContent = "Free access includes Fiber cables up to 48ct. Premium unlocks larger cable counts.";
+    showFiberLimit(`Free access includes Fiber cables up to ${FREE_ACCESS_LIMITS.maxFiberCable}ct. Premium unlocks larger cable counts.`);
     alert("That jump requires premium Fiber access.");
     return;
   }
 
   configureMap(nextCableSize, nextTubeSize);
+  updateFiberPresetUI();
 
-  const target = document.querySelector(
-    `.fiber[data-tube="${tube}"][data-fiber="${fiber}"]`
-  );
+  const target = document.querySelector(`.fiber[data-tube="${tube}"][data-fiber="${fiber}"]`);
 
   if (!target) {
     alert("That fiber does not exist");
@@ -2237,60 +2517,55 @@ jumpBtn.addEventListener("click", () => {
 
   jumpTotalInput.value = target.dataset.total;
   selectFiber(target);
-});
+}
 
-jumpTotalBtn.addEventListener("click", () => {
-  const total = parseInt(jumpTotalInput.value);
-  const nextCableSize = findSmallestSizeAtLeast(cableSizes, total);
-  const tubeSizes = getTubeSizesForSequence();
-  const selectedTubeSize = parseInt(tubeSizeSelect.value);
-  const defaultTubeSize = tubeSizes[0] ?? (activeFiberSequence === "16" ? 16 : 12);
+function jumpToTotalPair({ notify }) {
+  const totalPair = parseInt(jumpTotalPairInput.value, 10);
 
-  if (!total || total < 1) {
-    alert("Enter a valid total fiber number.");
-    return;
+  if (!totalPair || totalPair < 1) {
+    if (notify) {
+      alert("Enter a valid total pair number.");
+    }
+    return false;
   }
 
-  if (!nextCableSize) {
-    alert("That total fiber number is larger than the available cable sizes.");
-    return;
+  const nextPairCount = findSmallestSizeAtLeast(pairCounts, totalPair);
+
+  if (!nextPairCount) {
+    if (notify) {
+      alert("That total pair number is larger than the available pair counts.");
+    }
+    return false;
   }
 
-  if (!isPremiumAccess() && total > FREE_ACCESS_LIMITS.maxFiberCable) {
-    fiberAccessNote.classList.remove("hidden");
-    fiberAccessNote.textContent = "Free access includes Fiber cables up to 48ct. Premium unlocks larger cable counts.";
-    alert("That total fiber number requires premium Fiber access.");
-    return;
+  if (!isPremiumAccess() && totalPair > FREE_ACCESS_LIMITS.maxPairCount) {
+    showPairLimit("Free access includes Twisted Pair references up to 50 pair. Premium unlocks the larger binder groups.");
+    if (notify) {
+      alert("That total pair number requires premium Twisted Pair access.");
+    }
+    return false;
   }
 
-  const preferredTubeSize = selectedTubeSize || defaultTubeSize;
-  configureMap(nextCableSize, preferredTubeSize);
+  configurePairMap(nextPairCount);
 
-  const tube = Math.ceil(total / fibersPerTube);
-  const fiber = ((total - 1) % fibersPerTube) + 1;
-  const target = document.querySelector(
-    `.fiber[data-tube="${tube}"][data-fiber="${fiber}"]`
-  );
+  const binder = Math.ceil(totalPair / 25);
+  const pair = ((totalPair - 1) % 25) + 1;
+  const target = document.querySelector(`.pair-card[data-binder="${binder}"][data-pair="${pair}"]`);
 
   if (!target) {
-    alert("That fiber does not exist");
-    return;
+    if (notify) {
+      alert("That pair does not exist.");
+    }
+    return false;
   }
 
-  selectFiber(target);
-});
+  selectPair(target);
+  return true;
+}
 
-resetBtn.addEventListener("click", resetFiberPage);
-
-pairCountSelect.addEventListener("change", () => {
-  configurePairMap(parseInt(pairCountSelect.value));
-  updatePairInfoBar();
-  saveState();
-});
-
-jumpPairBtn.addEventListener("click", () => {
-  const binder = parseInt(jumpBinderInput.value);
-  const pair = parseInt(jumpPairInput.value);
+function jumpToBinderPair() {
+  const binder = parseInt(jumpBinderInput.value, 10);
+  const pair = parseInt(jumpPairInput.value, 10);
 
   if (!binder || !pair || binder < 1 || pair < 1 || pair > 25) {
     alert("Enter a valid binder number and a pair number between 1 and 25.");
@@ -2306,17 +2581,14 @@ jumpPairBtn.addEventListener("click", () => {
   }
 
   if (!isPremiumAccess() && totalPair > FREE_ACCESS_LIMITS.maxPairCount) {
-    pairAccessNote.classList.remove("hidden");
-    pairAccessNote.textContent = "Free access includes Twisted Pair references up to 50 pair. Premium unlocks the larger binder groups.";
+    showPairLimit("Free access includes Twisted Pair references up to 50 pair. Premium unlocks the larger binder groups.");
     alert("That jump requires premium Twisted Pair access.");
     return;
   }
 
   configurePairMap(nextPairCount);
 
-  const target = document.querySelector(
-    `.pair-card[data-binder="${binder}"][data-pair="${pair}"]`
-  );
+  const target = document.querySelector(`.pair-card[data-binder="${binder}"][data-pair="${pair}"]`);
 
   if (!target) {
     alert("That pair does not exist.");
@@ -2324,57 +2596,214 @@ jumpPairBtn.addEventListener("click", () => {
   }
 
   selectPair(target);
-});
+}
 
-jumpTotalPairBtn.addEventListener("click", () => {
-  const totalPair = parseInt(jumpTotalPairInput.value);
-
-  if (!totalPair || totalPair < 1) {
-    alert("Enter a valid total pair number.");
+function bindLookupToggle(button, panel) {
+  if (!button || !panel) {
     return;
   }
 
-  const nextPairCount = findSmallestSizeAtLeast(pairCounts, totalPair);
+  button.addEventListener("click", () => {
+    panel.classList.toggle("hidden");
+    const open = !panel.classList.contains("hidden");
+    button.setAttribute("aria-expanded", String(open));
+    button.classList.toggle("is-open", open);
+  });
+}
 
-  if (!nextPairCount) {
-    alert("That total pair number is larger than the available pair counts.");
+function updateFiberPresetUI() {
+  const current = parseInt(fiberCountSelect.value, 10);
+  const allowedSizes = getAllowedFiberSizes();
+  const unusualCount = !FIBER_PRESETS.includes(current);
+
+  fiberPresetButtons.forEach(button => {
+    const size = parseInt(button.dataset.fiberPreset, 10);
+    const state = classifyFiberPreset(size, {
+      allowedSizes,
+      sequenceFits: getTubeSizesForSequence().some(tubeSize => tubeSize <= size)
+    });
+    const lockLabel = state.premiumLocked ? "Premium" : state.sequenceLocked ? "Too small" : "";
+
+    button.classList.toggle("is-locked", !state.allowed);
+    button.classList.toggle("is-active", state.allowed && size === current);
+    button.setAttribute("aria-disabled", state.allowed ? "false" : "true");
+    button.replaceChildren(document.createTextNode(String(size)));
+
+    if (lockLabel) {
+      const tag = document.createElement("span");
+      tag.className = "preset-tag";
+      tag.textContent = lockLabel;
+      button.append(tag);
+    }
+  });
+
+  if (!fiberPresetMore || !fiberCountWrap) {
     return;
   }
 
-  if (!isPremiumAccess() && totalPair > FREE_ACCESS_LIMITS.maxPairCount) {
-    pairAccessNote.classList.remove("hidden");
-    pairAccessNote.textContent = "Free access includes Twisted Pair references up to 50 pair. Premium unlocks the larger binder groups.";
-    alert("That total pair number requires premium Twisted Pair access.");
+  const open = !fiberCountWrap.classList.contains("hidden");
+  fiberPresetMore.textContent = open ? "Less" : "More";
+  fiberPresetMore.setAttribute("aria-expanded", String(open));
+  fiberPresetMore.classList.toggle("is-active", unusualCount);
+}
+
+function onFiberPreset(size) {
+  const state = classifyFiberPreset(size, {
+    allowedSizes: getAllowedFiberSizes(),
+    sequenceFits: getTubeSizesForSequence().some(tubeSize => tubeSize <= size)
+  });
+
+  if (state.premiumLocked) {
+    showFiberLimit(`Free access includes Fiber cables up to ${FREE_ACCESS_LIMITS.maxFiberCable}ct. Premium unlocks ${size}ct and the other larger cable counts.`);
     return;
   }
 
-  configurePairMap(nextPairCount);
+  if (state.sequenceLocked) {
+    showFiberLimit("That cable count is smaller than the 16-color ribbon. Choose 24ct or larger, or switch to the 12-color sequence.");
+    return;
+  }
 
-  const binder = Math.ceil(totalPair / 25);
-  const pair = ((totalPair - 1) % 25) + 1;
-  const target = document.querySelector(
-    `.pair-card[data-binder="${binder}"][data-pair="${pair}"]`
+  fiberCountSelect.value = String(size);
+  fiberCountSelect.dispatchEvent(new Event("change"));
+}
+
+function applyTheme(theme, options = {}) {
+  const next = theme === "sunlight" ? "sunlight" : "dark";
+  document.documentElement.dataset.theme = next;
+
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) {
+    meta.setAttribute("content", next === "sunlight" ? "#f4f0e6" : "#081116");
+  }
+
+  if (themeToggle) {
+    const sunlight = next === "sunlight";
+    themeToggle.setAttribute("aria-pressed", String(sunlight));
+    themeToggle.textContent = sunlight ? "Dark" : "Light";
+    themeToggle.setAttribute("aria-label", sunlight ? "Switch to dark mode" : "Switch to high-contrast sunlight mode");
+  }
+
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, next);
+  } catch (error) {
+    console.error("Unable to store the theme:", error.message);
+  }
+
+  if (options.shouldSave) {
+    saveState();
+  }
+}
+
+function readRecents(kind) {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(RECENT_KEYS[kind]) || "[]");
+    return Array.isArray(parsed) ? parsed.filter(item => item && item.id) : [];
+  } catch (error) {
+    return [];
+  }
+}
+
+function writeRecents(kind, entries) {
+  localStorage.setItem(RECENT_KEYS[kind], JSON.stringify(entries));
+  renderRecentList(kind);
+}
+
+function recordRecent(kind, entry) {
+  writeRecents(kind, rememberLookup(readRecents(kind), entry));
+}
+
+function renderRecentList(kind) {
+  const entries = readRecents(kind);
+  const row = document.getElementById(kind === "fiber" ? "fiber-recent" : "pair-recent");
+  const list = document.getElementById(kind === "fiber" ? "fiber-recent-list" : "pair-recent-list");
+
+  if (!row || !list) {
+    return;
+  }
+
+  row.classList.toggle("hidden", entries.length === 0);
+  list.replaceChildren();
+
+  entries.forEach(entry => {
+    const chip = document.createElement("span");
+    chip.className = `recent-chip${entry.pinned ? " is-pinned" : ""}`;
+
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "recent-open";
+    open.textContent = entry.label;
+    open.title = entry.detail || entry.label;
+    open.setAttribute("aria-label", `${kind === "fiber" ? "Jump to fiber" : "Jump to pair"} ${entry.label}`);
+    open.addEventListener("click", () => {
+      openRecent(kind, entry);
+    });
+
+    const pin = document.createElement("button");
+    pin.type = "button";
+    pin.className = "recent-pin";
+    pin.textContent = entry.pinned ? "Pinned" : "Pin";
+    pin.setAttribute("aria-pressed", entry.pinned ? "true" : "false");
+    pin.setAttribute("aria-label", `${entry.pinned ? "Unpin" : "Pin"} ${kind === "fiber" ? "fiber" : "pair"} ${entry.label}`);
+    pin.addEventListener("click", () => {
+      writeRecents(kind, togglePin(readRecents(kind), entry.id));
+    });
+
+    chip.append(open, pin);
+    list.append(chip);
+  });
+}
+
+function openRecent(kind, entry) {
+  if (kind === "fiber") {
+    jumpTotalInput.value = String(entry.total);
+    jumpToTotalFiber({ notify: true });
+    return;
+  }
+
+  jumpTotalPairInput.value = String(entry.total);
+  jumpToTotalPair({ notify: true });
+}
+
+function renderOfflineStatus() {
+  if (!offlineStatus) {
+    return;
+  }
+
+  if (navigator.onLine === false) {
+    offlineStatus.textContent = "Offline";
+    offlineStatus.dataset.state = "offline";
+    return;
+  }
+
+  const ready = Boolean(navigator.serviceWorker?.controller);
+  offlineStatus.textContent = ready ? "Ready offline" : "Online";
+  offlineStatus.dataset.state = ready ? "ready" : "online";
+}
+
+function scrollFieldTargetIntoView(target) {
+  const page = target.closest(".page");
+  const lookup = page?.querySelector(".lookup-stack");
+  const info = page?.querySelector(".info-bar");
+  const lookupBottom = lookup ? lookup.getBoundingClientRect().bottom : 64;
+  const infoRect = info?.getBoundingClientRect();
+  const infoTop = Math.min(
+    infoRect && infoRect.top < window.innerHeight ? infoRect.top : window.innerHeight,
+    window.innerHeight - 150
   );
+  const freeSpace = Math.max(infoTop - lookupBottom, target.offsetHeight + 24);
+  const targetTop = lookupBottom + Math.max(8, (freeSpace - target.offsetHeight) / 2);
+  const scrollTop = target.getBoundingClientRect().top + window.scrollY - targetTop;
+  window.scrollTo({ top: Math.max(0, scrollTop), behavior: "auto" });
+}
 
-  if (!target) {
-    alert("That pair does not exist.");
+function syncHeaderOffset() {
+  const header = document.querySelector(".app-header");
+  if (!header) {
     return;
   }
 
-  selectPair(target);
-});
-
-resetPairBtn.addEventListener("click", resetTwistedPairPage);
-
-ethernetCategorySelect.addEventListener("change", () => {
-  renderEthernetDiagram(ethernetCatalog[ethernetCategorySelect.value]);
-  saveState();
-});
-
-coaxTypeSelect.addEventListener("change", () => {
-  renderCoaxDiagram(coaxCatalog[coaxTypeSelect.value]);
-  saveState();
-});
+  document.documentElement.style.setProperty("--header-offset", `${header.offsetHeight}px`);
+}
 
 function closeAccountDeletionPrompt() {
   if (!accountDeletePanel || accountDeletePanel.classList.contains("hidden")) {

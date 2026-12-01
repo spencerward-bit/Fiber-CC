@@ -58,13 +58,16 @@ test("manifest, service worker, and Android target match the closed-test build",
     read(icon);
   }
   const worker = read("service-worker.js");
+  const cache = read("shared/offline-cache.mjs");
+  assert.match(worker, /offline-cache\.mjs/);
+  assert.match(cache, /color-optics-v7/);
   for (const page of [
     "fiber-color-code.html",
     "twisted-pair-color-code.html",
     "ethernet-reference.html",
     "coax-reference.html",
   ]) {
-    assert.match(worker, new RegExp(page));
+    assert.match(cache, new RegExp(page));
   }
   assert.match(read("android/variables.gradle"), /targetSdkVersion = 36/);
   assert.match(read("android/app/src/main/AndroidManifest.xml"), /co\.coloroptics\.app/);

@@ -25,6 +25,11 @@
       var capacitor = window.Capacitor;
       var native = capacitor && typeof capacitor.isNativePlatform === "function" && capacitor.isNativePlatform();
       if (native) document.documentElement.setAttribute("data-native-app", "true");
+      try {
+        if (localStorage.getItem("colorOpticsTheme") === "sunlight") {
+          document.documentElement.setAttribute("data-theme", "sunlight");
+        }
+      } catch (error) {}
     })();
   </script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -43,45 +48,13 @@
 <header class="app-header">
   <div class="app-header-copy">
     <h1 id="page-title">Color Optics</h1>
+    <p id="offline-status" class="offline-status" role="status" data-state="online">Online</p>
   </div>
-  <button id="auth-entry-btn" class="auth-entry-btn" type="button">Login / Register</button>
+  <div class="header-actions">
+    <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false" aria-label="Switch to high-contrast sunlight mode">Light</button>
+    <button id="auth-entry-btn" class="auth-entry-btn" type="button">Login / Register</button>
+  </div>
 </header>
-
-<div id="auth-modal" class="auth-modal hidden" aria-hidden="true">
-  <div id="auth-modal-overlay" class="auth-modal-overlay"></div>
-  <section class="auth-panel" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
-    <button id="auth-close-btn" class="auth-close-btn" type="button" aria-label="Close">×</button>
-    <p class="hero-eyebrow">Account</p>
-    <h2 id="auth-modal-title">Login or Register</h2>
-    <p id="auth-session-copy" class="auth-copy">
-      Create an account or sign in to start saving your Color Optics data across devices.
-    </p>
-
-    <form id="auth-form" class="auth-form">
-      <label for="auth-email">Email</label>
-      <input id="auth-email" type="email" autocomplete="email" required />
-
-      <label for="auth-password">Password</label>
-      <input id="auth-password" type="password" autocomplete="current-password" minlength="6" required />
-
-      <button id="auth-submit-btn" class="auth-submit-btn" type="submit">Register</button>
-    </form>
-
-    <p id="auth-feedback" class="auth-feedback" aria-live="polite"></p>
-
-    <div id="auth-signed-in-panel" class="auth-signed-in-panel hidden">
-      <p class="auth-signed-in-copy">You are signed in as <strong id="auth-user-email"></strong>.</p>
-      <button id="auth-signout-btn" class="home-link-btn home-link-btn-secondary auth-signout-btn" type="button">
-        Sign Out
-      </button>
-    </div>
-
-    <div id="auth-toggle-row" class="auth-toggle-row">
-      <span id="auth-toggle-copy">Already have an account?</span>
-      <button id="auth-toggle-btn" class="auth-toggle-btn" type="button">Sign In</button>
-    </div>
-  </section>
-</div>
 
 <section class="page" id="page-6">
   <div class="account-shell">
@@ -99,8 +72,10 @@
         <label for="account-auth-password">Password</label>
         <input id="account-auth-password" type="password" autocomplete="current-password" minlength="6" required />
 
-        <button id="account-auth-submit-btn" class="auth-submit-btn" type="submit">Sign In</button>
-        <button id="account-reset-password-btn" class="auth-secondary-btn hidden" type="button">Reset Password</button>
+        <div class="auth-submit-row">
+          <button id="account-auth-submit-btn" class="auth-submit-btn" type="submit">Sign In</button>
+          <button id="account-reset-password-btn" class="auth-secondary-btn" type="button">Forgot password</button>
+        </div>
       </form>
 
       <p id="account-auth-feedback" class="auth-feedback" aria-live="polite"></p>
@@ -348,6 +323,74 @@
 </section>
 
 <section class="page" id="page-2">
+  <div id="fiber-lookup" class="lookup-stack">
+    <form id="fiber-total-form" class="lookup-primary" autocomplete="off">
+      <label class="lookup-label" for="jump-total">Fiber #</label>
+      <input type="number" id="jump-total" inputmode="numeric" min="1" placeholder="Fiber #" aria-label="Fiber number">
+      <button id="jump-total-btn" type="submit">Go</button>
+    </form>
+    <div class="lookup-tools">
+      <button id="fiber-lookup-toggle" class="lookup-toggle" type="button" aria-expanded="false" aria-controls="quick-jump">Tube + Fiber</button>
+      <button id="reset-btn" type="button">Reset</button>
+    </div>
+    <form id="quick-jump" class="lookup-secondary hidden" autocomplete="off">
+      <label for="jump-tube">Tube</label>
+      <input type="number" id="jump-tube" inputmode="numeric" min="1" aria-label="Tube number">
+      <label for="jump-fiber">Fiber</label>
+      <input type="number" id="jump-fiber" inputmode="numeric" min="1" aria-label="Fiber in tube">
+      <button id="jump-btn" type="submit">Jump</button>
+    </form>
+    <div id="fiber-recent" class="recent-row hidden">
+      <span class="recent-label">Recent</span>
+      <div id="fiber-recent-list" class="recent-list"></div>
+      <button id="fiber-recent-clear" class="recent-clear" type="button">Clear</button>
+    </div>
+  </div>
+
+  <div class="tool-panel">
+    <div id="fiber-presets" class="preset-row" role="group" aria-label="Common cable sizes">
+      <button type="button" class="preset-btn" data-fiber-preset="12" aria-label="12ct cable">12</button>
+      <button type="button" class="preset-btn" data-fiber-preset="24" aria-label="24ct cable">24</button>
+      <button type="button" class="preset-btn" data-fiber-preset="48" aria-label="48ct cable">48</button>
+      <button type="button" class="preset-btn" data-fiber-preset="96" aria-label="96ct cable">96</button>
+      <button type="button" class="preset-btn" data-fiber-preset="144" aria-label="144ct cable">144</button>
+      <button type="button" class="preset-btn" data-fiber-preset="288" aria-label="288ct cable">288</button>
+      <button type="button" class="preset-btn" data-fiber-preset="432" aria-label="432ct cable">432</button>
+      <button type="button" class="preset-btn" data-fiber-preset="864" aria-label="864ct cable">864</button>
+      <button id="fiber-preset-more" class="preset-more-btn" type="button" aria-expanded="false" aria-controls="fiber-count-wrap">More</button>
+    </div>
+    <div id="fiber-count-wrap" class="preset-more hidden">
+      <label for="fiber-count">All cable sizes</label>
+      <select id="fiber-count">
+        <option value="12">12ct Cable</option>
+        <option value="24">24ct Cable</option>
+        <option value="48">48ct Cable</option>
+        <option value="96">96ct Cable</option>
+        <option value="144">144ct Cable</option>
+        <option value="192">192ct Cable</option>
+        <option value="288">288ct Cable</option>
+        <option value="384">384ct Cable</option>
+        <option value="432">432ct Cable</option>
+        <option value="576">576ct Cable</option>
+        <option value="768">768ct Cable</option>
+        <option value="864">864ct Cable</option>
+        <option value="1152">1152ct Cable</option>
+        <option value="1728">1728ct Cable</option>
+        <option value="3456">3456ct Cable</option>
+        <option value="6912">6912ct Cable</option>
+      </select>
+    </div>
+
+    <label for="tube-size">Tube Size</label>
+    <select id="tube-size">
+      <option value="12">12ct tubes</option>
+      <option value="24">24ct tubes</option>
+      <option value="36">36ct tubes</option>
+      <option value="144">144ct tubes</option>
+      <option value="288">288ct tubes</option>
+    </select>
+  </div>
+
   <div class="fiber-sequence-panel">
     <p class="hero-eyebrow">Fiber Sequence</p>
     <div class="fiber-sequence-actions" role="tablist" aria-label="Fiber color sequence">
@@ -381,65 +424,41 @@
     </div>
   </div>
 
-  <div class="tool-panel">
-    <label for="fiber-count">Total Fibers</label>
-    <select id="fiber-count">
-      <option value="12">12ct Cable</option>
-      <option value="24">24ct Cable</option>
-      <option value="48">48ct Cable</option>
-      <option value="96">96ct Cable</option>
-      <option value="144">144ct Cable</option>
-      <option value="192">192ct Cable</option>
-      <option value="288">288ct Cable</option>
-      <option value="384">384ct Cable</option>
-      <option value="432">432ct Cable</option>
-      <option value="576">576ct Cable</option>
-      <option value="768">768ct Cable</option>
-      <option value="864">864ct Cable</option>
-      <option value="1152">1152ct Cable</option>
-      <option value="1728">1728ct Cable</option>
-      <option value="3456">3456ct Cable</option>
-      <option value="6912">6912ct Cable</option>
-    </select>
-
-    <label for="tube-size">Tube Size</label>
-    <select id="tube-size">
-      <option value="12">12ct tubes</option>
-      <option value="24">24ct tubes</option>
-      <option value="36">36ct tubes</option>
-      <option value="144">144ct tubes</option>
-      <option value="288">288ct tubes</option>
-    </select>
-  </div>
-
   <div id="fiber-access-note" class="premium-note hidden">
     <div id="fiber-access-copy"></div>
     <button class="home-link-btn premium-note-btn" type="button" data-home-target="page-6">View Premium Access</button>
   </div>
 
-  <div id="quick-jump">
-    <label for="jump-tube">Tube</label>
-    <input type="number" id="jump-tube" min="1">
-
-    <label for="jump-fiber">Fiber</label>
-    <input type="number" id="jump-fiber" min="1">
-
-    <button id="jump-btn">Jump</button>
-  </div>
-
-  <div id="total-jump">
-    <label for="jump-total">Total Fiber</label>
-    <input type="number" id="jump-total" placeholder="Total Fiber #">
-    <button id="jump-total-btn">Jump</button>
-    <button id="reset-btn" type="button">Reset</button>
-  </div>
-
   <main id="fiber-map" aria-live="polite"></main>
 
-  <div id="info-bar">Tap a fiber</div>
+  <div id="info-bar" class="info-bar">Tap a fiber</div>
 </section>
 
 <section class="page" id="page-3">
+  <div id="pair-lookup" class="lookup-stack">
+    <form id="pair-total-form" class="lookup-primary" autocomplete="off">
+      <label class="lookup-label" for="jump-total-pair">Pair #</label>
+      <input type="number" id="jump-total-pair" inputmode="numeric" min="1" placeholder="Pair #" aria-label="Pair number">
+      <button id="jump-total-pair-btn" type="submit">Go</button>
+    </form>
+    <div class="lookup-tools">
+      <button id="pair-lookup-toggle" class="lookup-toggle" type="button" aria-expanded="false" aria-controls="pair-jump">Binder + Pair</button>
+      <button id="reset-pair-btn" type="button">Reset</button>
+    </div>
+    <form id="pair-jump" class="lookup-secondary hidden" autocomplete="off">
+      <label for="jump-binder">Binder</label>
+      <input type="number" id="jump-binder" inputmode="numeric" min="1" aria-label="Binder number">
+      <label for="jump-pair">Pair</label>
+      <input type="number" id="jump-pair" inputmode="numeric" min="1" max="25" aria-label="Pair in binder">
+      <button id="jump-pair-btn" type="submit">Jump</button>
+    </form>
+    <div id="pair-recent" class="recent-row hidden">
+      <span class="recent-label">Recent</span>
+      <div id="pair-recent-list" class="recent-list"></div>
+      <button id="pair-recent-clear" class="recent-clear" type="button">Clear</button>
+    </div>
+  </div>
+
   <div class="tool-panel">
     <label for="pair-count">Total Pairs</label>
     <select id="pair-count">
@@ -458,26 +477,9 @@
     <button class="home-link-btn premium-note-btn" type="button" data-home-target="page-6">View Premium Access</button>
   </div>
 
-  <div id="pair-jump">
-    <label for="jump-binder">Binder</label>
-    <input type="number" id="jump-binder" min="1">
-
-    <label for="jump-pair">Pair</label>
-    <input type="number" id="jump-pair" min="1" max="25">
-
-    <button id="jump-pair-btn">Jump</button>
-  </div>
-
-  <div id="pair-total-jump">
-    <label for="jump-total-pair">Total Pair</label>
-    <input type="number" id="jump-total-pair" placeholder="Total Pair #">
-    <button id="jump-total-pair-btn">Jump</button>
-    <button id="reset-pair-btn" type="button">Reset</button>
-  </div>
-
   <main id="pair-map" aria-live="polite"></main>
 
-  <div id="pair-info-bar">Tap a pair</div>
+  <div id="pair-info-bar" class="info-bar">Tap a pair</div>
 </section>
 
 <section class="page" id="page-4">
@@ -614,6 +616,7 @@
 <script>
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("service-worker.js", {
+      type: "module",
       updateViaCache: "none"
     }).then(registration => {
       registration.update();

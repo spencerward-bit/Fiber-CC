@@ -191,7 +191,7 @@
         <span class="hero-stat-label">TIA-598</span>
       </article>
       <article class="hero-stat-card">
-        <span class="hero-stat-value">600-pair</span>
+        <span class="hero-stat-value">3,600-pair</span>
         <span class="hero-stat-label">Copper</span>
       </article>
       <article class="hero-stat-card">
@@ -235,10 +235,10 @@
       <div class="home-tool-copy">
         <div class="home-tool-kicker">
           <p class="hero-eyebrow">Copper</p>
-          <span class="home-tool-badge">600-pair</span>
+          <span class="home-tool-badge">3,600-pair</span>
         </div>
         <h3><button class="home-tool-hit" type="button" data-home-target="page-3" aria-describedby="home-pair-blurb">Twisted Pair</button></h3>
-        <p id="home-pair-blurb">25-pair color code and binder groups.</p>
+        <p id="home-pair-blurb">25-pair color code, super-units, and 66/110 blocks.</p>
       </div>
     </article>
 
@@ -291,7 +291,7 @@
         <h3>Premium</h3>
         <ul>
           <li>Fiber up to 6,912ct</li>
-          <li>Twisted pair up to 600 pair</li>
+          <li>Twisted pair up to 3,600-pair</li>
           <li>Ethernet CAT 1–8.2</li>
           <li>Coax reference</li>
         </ul>
@@ -435,6 +435,13 @@
 </section>
 
 <section class="page" id="page-3">
+  <div class="pair-mode-switch" role="tablist" aria-label="Twisted pair reference">
+    <button id="pair-mode-cable" class="pair-mode-btn is-active" type="button" role="tab" aria-selected="true" aria-controls="pair-cable-view" data-pair-mode="cable">Pair Cable</button>
+    <button id="pair-mode-66" class="pair-mode-btn" type="button" role="tab" aria-selected="false" aria-controls="pair-block66" data-pair-mode="block66">66 Block</button>
+    <button id="pair-mode-110" class="pair-mode-btn" type="button" role="tab" aria-selected="false" aria-controls="pair-block110" data-pair-mode="block110">110 Block</button>
+  </div>
+
+  <div id="pair-cable-view">
   <div id="pair-lookup" class="lookup-stack">
     <form id="pair-total-form" class="lookup-primary" autocomplete="off">
       <label class="lookup-label" for="jump-total-pair">Pair #</label>
@@ -451,6 +458,7 @@
       <label for="jump-pair">Pair</label>
       <input type="number" id="jump-pair" inputmode="numeric" min="1" max="25" aria-label="Pair in binder">
       <button id="jump-pair-btn" type="submit">Jump</button>
+      <p id="pair-binder-hint" class="pair-binder-hint hidden"></p>
     </form>
     <div id="pair-recent" class="recent-row hidden">
       <span class="recent-label">Recent</span>
@@ -469,6 +477,11 @@
       <option value="300">300 Pair</option>
       <option value="400">400 Pair</option>
       <option value="600">600 Pair</option>
+      <option value="900">900 Pair</option>
+      <option value="1200">1200 Pair</option>
+      <option value="1800">1800 Pair</option>
+      <option value="2400">2400 Pair</option>
+      <option value="3600">3600 Pair</option>
     </select>
   </div>
 
@@ -480,6 +493,19 @@
   <main id="pair-map" aria-live="polite"></main>
 
   <div id="pair-info-bar" class="info-bar">Tap a pair</div>
+  </div>
+
+  <div id="pair-block66" class="pair-block hidden" role="tabpanel" aria-labelledby="pair-mode-66">
+    <div id="block66-notes" class="block-notes"></div>
+    <div id="block66-detail" class="block-detail">Tap a pair to see its rows and colors.</div>
+    <div id="block66-board" class="block66-board"></div>
+  </div>
+
+  <div id="pair-block110" class="pair-block hidden" role="tabpanel" aria-labelledby="pair-mode-110">
+    <div id="block110-notes" class="block-notes"></div>
+    <div id="block110-detail" class="block-detail">Tap a pair to see its slots and colors.</div>
+    <div id="block110-board" class="block110-board"></div>
+  </div>
 </section>
 
 <section class="page" id="page-4">

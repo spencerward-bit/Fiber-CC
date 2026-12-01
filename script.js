@@ -29,6 +29,7 @@ import {
   locatePair,
   superUnitsForPairs
 } from "./shared/twisted-pair.mjs";
+import { applyReferenceAccess, mountReferenceViews } from "./shared/reference-ui.mjs";
 
 const tubeSizeSelect = document.getElementById("tube-size");
 let fibersPerTube = parseInt(tubeSizeSelect.value);
@@ -175,12 +176,26 @@ const tabButtons = Array.from(document.querySelectorAll(".tab-btn"));
 const homeLinkButtons = Array.from(document.querySelectorAll("[data-home-target]"));
 const cableSizes = Array.from(fiberCountSelect.options).map(option => parseInt(option.value));
 const pairCounts = Array.from(pairCountSelect.options).map(option => parseInt(option.value));
+const ethernetViewButtons = Array.from(document.querySelectorAll("[data-ethernet-view]"));
+const fiberViewButtons = Array.from(document.querySelectorAll("[data-fiber-view]"));
+const lowVoltageViewButtons = Array.from(document.querySelectorAll("[data-lv-view]"));
+const ethernetSpecsView = document.getElementById("ethernet-specs-view");
+const ethernetRj45View = document.getElementById("ethernet-rj45-view");
+const ethernetRj11View = document.getElementById("ethernet-rj11-view");
+const fiberColorView = document.getElementById("fiber-color-view");
+const fiberConnectorsView = document.getElementById("fiber-connectors-view");
+const fiberLossView = document.getElementById("fiber-loss-view");
+const lowVoltageAccessView = document.getElementById("lv-access-view");
+const lowVoltageAvView = document.getElementById("lv-av-view");
+const lowVoltageThermostatView = document.getElementById("lv-thermostat-view");
+const lowVoltageDropView = document.getElementById("lv-drop-view");
 const pageOrder = [
   { id: "page-1", title: "Color Optics" },
-  { id: "page-2", title: "Fiber Color Code" },
+  { id: "page-2", title: "Fiber" },
   { id: "page-3", title: "Twisted Pair Color Code" },
   { id: "page-4", title: "Ethernet" },
   { id: "page-5", title: "Coax" },
+  { id: "page-7", title: "Low Voltage" },
   { id: "page-6", title: "Account" }
 ];
 const pageSlugMap = {
@@ -191,6 +206,7 @@ const pageSlugMap = {
   "twisted-pair-color-code": "page-3",
   ethernet: "page-4",
   coax: "page-5",
+  "low-voltage": "page-7",
   account: "page-6"
 };
 const pageIdToSlug = {
@@ -199,6 +215,7 @@ const pageIdToSlug = {
   "page-3": "twisted-pair",
   "page-4": "ethernet",
   "page-5": "coax",
+  "page-7": "low-voltage",
   "page-6": "account"
 };
 const SUPABASE_URL = "https://xekhxxodxprripdahwdr.supabase.co";
@@ -251,7 +268,8 @@ const FREE_ACCESS_LIMITS = {
   },
   maxPairCount: 50,
   allowedEthernetCategories: ["cat1", "cat2"],
-  coaxEnabled: false
+  coaxEnabled: false,
+  freeReferenceSections: ["rj45", "wiegand", "thermostat-basic"]
 };
 let currentAuthMode = "signin";
 let currentUser = null;
@@ -576,6 +594,9 @@ const coaxCatalog = {
 };
 
 let currentPageId = "page-1";
+let ethernetView = "specs";
+let fiberView = "color";
+let lvView = "access";
 let activeFiberSequence = "12";
 
 const fiberSequenceMeta = {
@@ -605,6 +626,9 @@ const defaultState = {
   jumpTotalPair: "",
   selectedTotalPair: null,
   ethernetCategory: ethernetCategorySelect.value,
+  ethernetView: "specs",
+  fiberView: "color",
+  lvView: "access",
   coaxType: coaxTypeSelect.value
 };
 
@@ -628,6 +652,9 @@ function getCurrentState() {
     jumpTotalPair: jumpTotalPairInput.value,
     selectedTotalPair: activePair ? activePair.dataset.totalPair : null,
     ethernetCategory: ethernetCategorySelect.value,
+    ethernetView,
+    fiberView,
+    lvView,
     coaxType: coaxTypeSelect.value
   };
 }
@@ -1078,11 +1105,11 @@ function refreshAccountAccessUI() {
     : "Sign in with a premium-enabled account to unlock the full Color Optics library.";
   accountAccessDetails.textContent = premium
     ? premiumDetails
-    : "Free access includes Fiber up to 48ct with 12ct tubes and 1-ribbon 16ct, Twisted Pair up to 50 pair, Ethernet CAT 1 and CAT 2, and no Coax access.";
+    : "Free access includes Fiber up to 48ct with 12ct tubes and 1-ribbon 16ct, Twisted Pair up to 50 pair, Ethernet CAT 1 and CAT 2 plus T568A and T568B pinouts, Wiegand and basic thermostat colors, and no Coax access.";
   accountPlanTitle.textContent = premium ? "Premium Active" : "Color Optics Premium";
   accountPlanCopy.textContent = premium
     ? "This account is already unlocked for the full reference library across supported devices when signed in."
-    : "Unlock the full Fiber, Twisted Pair, Ethernet, and Coax reference library across the web app and future mobile apps when signed in.";
+    : "Unlock the full Fiber, Twisted Pair, Ethernet, Coax, and Low Voltage library across the web app and future mobile apps when signed in.";
   accountSubscribeBtn.textContent = premium ? "Manage Subscription" : "Subscribe with Stripe";
   accountSubscribeBtn.disabled = false;
   accountSubscribeNote.textContent = premium
@@ -1156,7 +1183,7 @@ function refreshEthernetControls(accessMessage = "") {
   }
 
   ethernetAccessNote.classList.remove("hidden");
-  ethernetAccessCopy.textContent = accessMessage || "Free access includes CAT 1 and CAT 2 only. Premium unlocks the full Ethernet category library.";
+  ethernetAccessCopy.textContent = accessMessage || "Free access includes CAT 1 and CAT 2, plus T568A and T568B pinouts. Premium unlocks the full category library, PoE, and RJ11.";
 }
 
 function refreshCoaxAccessUI() {
@@ -1188,6 +1215,7 @@ function applyAccessRules() {
   updatePairInfoBar();
   renderEthernetDiagram(ethernetCatalog[ethernetCategorySelect.value] ?? ethernetCatalog.cat1);
   renderCoaxDiagram(coaxCatalog[coaxTypeSelect.value] ?? coaxCatalog.rg59);
+  applyReferenceAccess(referenceSectionOpen);
 }
 
 function clearSupabaseSessionStorage() {
@@ -1355,7 +1383,7 @@ function setCurrentPage(pageId, shouldSave = true, options = {}) {
 
   pageTitle.textContent = activePage.title;
   document.title = activePage.id === "page-1"
-    ? "Color Optics | Fiber Color Code, Twisted Pair, Ethernet, and Coax Reference"
+    ? "Color Optics | Fiber, Twisted Pair, Ethernet, Coax, and Low Voltage"
     : `${activePage.title} | Color Optics`;
   syncUrlForPage(activePage.id);
   window.scrollTo({ top: 0, left: 0, behavior: "auto" });
@@ -1942,6 +1970,50 @@ function restoreSavedSelection(selectedTotal) {
   selectFiber(target, { recordRecent: false });
 }
 
+function referenceSectionOpen(section) {
+  return isPremiumAccess() || FREE_ACCESS_LIMITS.freeReferenceSections.includes(section);
+}
+
+function setSegmentedView(buttons, current, nextValue, panels) {
+  const datasetValue = (button) => button.dataset.ethernetView || button.dataset.fiberView || button.dataset.lvView;
+  const values = buttons.map(datasetValue);
+  const next = values.includes(nextValue) ? nextValue : values[0];
+  buttons.forEach(button => {
+    const active = datasetValue(button) === next;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-selected", String(active));
+  });
+  Object.entries(panels).forEach(([key, panel]) => {
+    panel?.classList.toggle("hidden", key !== next);
+  });
+  return next || current;
+}
+
+function setEthernetView(view) {
+  ethernetView = setSegmentedView(ethernetViewButtons, ethernetView, view, {
+    specs: ethernetSpecsView,
+    rj45: ethernetRj45View,
+    rj11: ethernetRj11View
+  });
+}
+
+function setFiberView(view) {
+  fiberView = setSegmentedView(fiberViewButtons, fiberView, view, {
+    color: fiberColorView,
+    connectors: fiberConnectorsView,
+    loss: fiberLossView
+  });
+}
+
+function setLowVoltageView(view) {
+  lvView = setSegmentedView(lowVoltageViewButtons, lvView, view, {
+    access: lowVoltageAccessView,
+    av: lowVoltageAvView,
+    thermostat: lowVoltageThermostatView,
+    drop: lowVoltageDropView
+  });
+}
+
 function applyState(state) {
   const allowedFiberSizes = getAllowedFiberSizes();
   const allowedPairOptions = getAllowedPairCounts();
@@ -1969,6 +2041,9 @@ function applyState(state) {
   jumpTotalPairInput.value = state.jumpTotalPair;
   ethernetCategorySelect.value = ethernetCategory;
   coaxTypeSelect.value = nextCoaxType;
+  setEthernetView(state.ethernetView);
+  setFiberView(state.fiberView);
+  setLowVoltageView(state.lvView);
 
   syncTubeSizeOptions(totalFibers, state.tubeSize);
   if (!FIBER_PRESETS.includes(totalFibers)) {
@@ -1984,6 +2059,7 @@ function applyState(state) {
   restoreSavedPairSelection(state.selectedTotalPair);
   renderEthernetDiagram(ethernetCatalog[ethernetCategory] ?? ethernetCatalog.cat1);
   renderCoaxDiagram(coaxCatalog[nextCoaxType] ?? coaxCatalog.rg59);
+  applyReferenceAccess(referenceSectionOpen);
   renderRecentList("fiber");
   renderRecentList("pair");
 }
@@ -2023,6 +2099,12 @@ function resetTwistedPairPage() {
   window.scrollTo({ top: 0, behavior: "smooth" });
   saveState();
 }
+
+mountReferenceViews({
+  onAccount() {
+    setCurrentPage("page-6");
+  }
+});
 
 const initialState = loadState();
 const requestedPage = getRequestedPageFromUrl();
@@ -2448,6 +2530,27 @@ resetPairBtn.addEventListener("click", resetTwistedPairPage);
 pairModeButtons.forEach(button => {
   button.addEventListener("click", () => {
     setPairMode(button.dataset.pairMode);
+  });
+});
+
+ethernetViewButtons.forEach(button => {
+  button.addEventListener("click", () => {
+    setEthernetView(button.dataset.ethernetView);
+    saveState();
+  });
+});
+
+fiberViewButtons.forEach(button => {
+  button.addEventListener("click", () => {
+    setFiberView(button.dataset.fiberView);
+    saveState();
+  });
+});
+
+lowVoltageViewButtons.forEach(button => {
+  button.addEventListener("click", () => {
+    setLowVoltageView(button.dataset.lvView);
+    saveState();
   });
 });
 

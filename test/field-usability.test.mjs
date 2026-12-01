@@ -19,7 +19,7 @@ import {
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
 test("offline cache lists the field shell and bumps the version", () => {
-  assert.equal(CACHE_NAME, "color-optics-v8");
+  assert.equal(CACHE_NAME, "color-optics-v9");
   assert.equal(read("service-worker.js").includes("color-optics-v7"), false);
   assert.match(read("service-worker.js"), /from "\.\/shared\/offline-cache\.mjs"/);
   assert.match(read("index.html"), /type: "module"/);
@@ -32,6 +32,10 @@ test("offline cache lists the field shell and bumps the version", () => {
     "shared/native-auth.mjs",
     "shared/field-tools.mjs",
     "shared/twisted-pair.mjs",
+    "shared/modular-jacks.mjs",
+    "shared/fiber-link.mjs",
+    "shared/low-voltage.mjs",
+    "shared/reference-ui.mjs",
     "shared/offline-cache.mjs",
     "manifest.json",
     "icon-192.png",
@@ -42,6 +46,7 @@ test("offline cache lists the field shell and bumps the version", () => {
     "twisted-pair-color-code.html",
     "ethernet-reference.html",
     "coax-reference.html",
+    "low-voltage-reference.html",
     "terms.html",
     "privacy.html",
     "delete-account.html",

@@ -180,88 +180,159 @@
 </section>
 
 <section class="page active" id="page-1">
-  <div class="hero-card">
-    <p class="hero-eyebrow">Field Reference Suite</p>
-    <h2>Color Optics</h2>
-    <p class="hero-lead">
-      A field-ready telecom reference for fiber, twisted pair, Ethernet, and coaxial cable work.
-      Built for quick lookups, mobile use, and fast navigation in the field.
-    </p>
+  <div class="hero-card home-hero">
+    <div class="tia-strip" aria-hidden="true">
+      <span style="background:#0057B8"></span>
+      <span style="background:#FF7A00"></span>
+      <span style="background:#009E49"></span>
+      <span style="background:#6E3B1E"></span>
+      <span style="background:#7A7A7A"></span>
+      <span style="background:#F2F2F2"></span>
+      <span style="background:#D50000"></span>
+      <span style="background:#111111"></span>
+      <span style="background:#FFD500"></span>
+      <span style="background:#8A2BE2"></span>
+      <span style="background:#FF4F9A"></span>
+      <span style="background:#00B3B8"></span>
+    </div>
 
-    <div class="hero-stats">
+    <div class="home-hero-layout">
+      <img class="home-mark" src="icon-192.png" alt="" width="72" height="72" />
+      <div class="home-hero-copy">
+        <p class="hero-eyebrow">Field tools</p>
+        <h2>Cable colors and limits</h2>
+      </div>
+      <p class="hero-lead">Fiber, twisted pair, Ethernet, and coax for the job in front of you.</p>
+      <button class="home-link-btn home-hero-cta" type="button" data-home-target="page-2">Open Fiber Color Code</button>
+    </div>
+
+    <div class="hero-stats" aria-label="Field ranges">
       <article class="hero-stat-card">
-        <span class="hero-stat-value">4</span>
-        <span class="hero-stat-label">Reference Pages</span>
+        <span class="hero-stat-value">6,912ct</span>
+        <span class="hero-stat-label">Fiber</span>
       </article>
       <article class="hero-stat-card">
-        <span class="hero-stat-value">6912</span>
-        <span class="hero-stat-label">Largest Fiber Count</span>
+        <span class="hero-stat-value">12 &amp; 16</span>
+        <span class="hero-stat-label">TIA-598</span>
       </article>
       <article class="hero-stat-card">
-        <span class="hero-stat-value">CAT 1-8.2</span>
-        <span class="hero-stat-label">Ethernet Range</span>
+        <span class="hero-stat-value">600-pair</span>
+        <span class="hero-stat-label">Copper</span>
+      </article>
+      <article class="hero-stat-card">
+        <span class="hero-stat-value">CAT 1–8.2</span>
+        <span class="hero-stat-label">Ethernet</span>
       </article>
     </div>
   </div>
 
   <div class="home-grid">
-    <article class="home-card home-card-feature">
-      <p class="hero-eyebrow">What It Covers</p>
-      <h3>Built Around the Work You’re Doing</h3>
-      <p>
-        Jump between large fiber counts, standard 25-pair color code, T568A/T568B pinouts,
-        and common coax references without losing your last place.
-      </p>
-      <ul class="home-list">
-        <li>Fiber tube and fiber navigation with saved state</li>
-        <li>Twisted pair binder and pair references</li>
-        <li>Ethernet category specs and wiring diagrams</li>
-        <li>Coax cable construction and connector references</li>
-      </ul>
+    <article class="home-card home-tool home-tool-fiber">
+      <span class="home-glyph home-glyph-fiber" aria-hidden="true">
+        <span style="background:#0057B8"></span>
+        <span style="background:#FF7A00"></span>
+        <span style="background:#009E49"></span>
+        <span style="background:#6E3B1E"></span>
+        <span style="background:#7A7A7A"></span>
+        <span style="background:#F2F2F2"></span>
+        <span style="background:#D50000"></span>
+        <span style="background:#111111"></span>
+        <span style="background:#FFD500"></span>
+        <span style="background:#8A2BE2"></span>
+        <span style="background:#FF4F9A"></span>
+        <span style="background:#00B3B8"></span>
+      </span>
+      <div class="home-tool-copy">
+        <div class="home-tool-kicker">
+          <p class="hero-eyebrow">Fiber</p>
+          <span class="home-tool-badge">6,912ct</span>
+        </div>
+        <h3><button class="home-tool-hit" type="button" data-home-target="page-2" aria-describedby="home-fiber-blurb">Fiber Color Code</button></h3>
+        <p id="home-fiber-blurb">Tube colors, ribbons, and jump to a fiber.</p>
+      </div>
     </article>
 
-    <article class="home-card home-card-feature">
-      <p class="hero-eyebrow">Reference Library</p>
-      <h3>Fast Telecom Reference for Fiber, Copper, Ethernet, and Coax</h3>
-      <p>
-        Use Color Optics to quickly check fiber color code layouts, twisted pair binder groups,
-        Ethernet category capability from CAT 1 through CAT 8.2, and coax cable bandwidth,
-        distance, impedance, and connector references in one place.
-      </p>
+    <article class="home-card home-tool home-tool-pair">
+      <span class="home-glyph home-glyph-pair" aria-hidden="true">
+        <span class="home-pair-wire home-pair-wire-a"></span>
+        <span class="home-pair-wire home-pair-wire-b"></span>
+      </span>
+      <div class="home-tool-copy">
+        <div class="home-tool-kicker">
+          <p class="hero-eyebrow">Copper</p>
+          <span class="home-tool-badge">600-pair</span>
+        </div>
+        <h3><button class="home-tool-hit" type="button" data-home-target="page-3" aria-describedby="home-pair-blurb">Twisted Pair</button></h3>
+        <p id="home-pair-blurb">25-pair color code and binder groups.</p>
+      </div>
     </article>
 
-    <article class="home-card">
-      <p class="hero-eyebrow">Fiber</p>
-      <h3>Fiber Color Code</h3>
-      <p>Navigate cable size, tube size, jump tools, and ribbon-style tube markings.</p>
-      <button class="home-link-btn" type="button" data-home-target="page-2">Open Fiber Page</button>
-      <a class="home-link-btn home-link-btn-secondary" href="fiber-color-code.html">Fiber Overview</a>
+    <article class="home-card home-tool home-tool-eth">
+      <span class="home-glyph home-glyph-eth" aria-hidden="true">
+        <span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span>
+      </span>
+      <div class="home-tool-copy">
+        <div class="home-tool-kicker">
+          <p class="hero-eyebrow">Data</p>
+          <span class="home-tool-badge">CAT 1–8.2</span>
+        </div>
+        <h3><button class="home-tool-hit" type="button" data-home-target="page-4" aria-describedby="home-eth-blurb">Ethernet</button></h3>
+        <p id="home-eth-blurb">Speed, distance, and T568A / T568B pinouts.</p>
+      </div>
     </article>
 
-    <article class="home-card">
-      <p class="hero-eyebrow">Copper</p>
-      <h3>Twisted Pair</h3>
-      <p>Review binder groups and 25-pair color code layouts in a compact mobile-friendly view.</p>
-      <button class="home-link-btn" type="button" data-home-target="page-3">Open Twisted Pair</button>
-      <a class="home-link-btn home-link-btn-secondary" href="twisted-pair-color-code.html">Twisted Pair Overview</a>
-    </article>
-
-    <article class="home-card">
-      <p class="hero-eyebrow">Data</p>
-      <h3>Ethernet</h3>
-      <p>Compare cable categories, see T568A and T568B diagrams, and review speed and distance limits.</p>
-      <button class="home-link-btn" type="button" data-home-target="page-4">Open Ethernet</button>
-      <a class="home-link-btn home-link-btn-secondary" href="ethernet-reference.html">Ethernet Overview</a>
-    </article>
-
-    <article class="home-card">
-      <p class="hero-eyebrow">RF</p>
-      <h3>Coax</h3>
-      <p>Look up common coax types, bandwidth ranges, distances, impedance, and connector styles.</p>
-      <button class="home-link-btn" type="button" data-home-target="page-5">Open Coax</button>
-      <a class="home-link-btn home-link-btn-secondary" href="coax-reference.html">Coax Overview</a>
+    <article class="home-card home-tool home-tool-coax">
+      <span class="home-glyph home-glyph-coax" aria-hidden="true"></span>
+      <div class="home-tool-copy">
+        <div class="home-tool-kicker">
+          <p class="hero-eyebrow">RF</p>
+          <span class="home-tool-badge">75 &amp; 50 Ω</span>
+        </div>
+        <h3><button class="home-tool-hit" type="button" data-home-target="page-5" aria-describedby="home-coax-blurb">Coax</button></h3>
+        <p id="home-coax-blurb">Ohms, shielding, bandwidth, and connectors.</p>
+      </div>
     </article>
   </div>
+
+  <section class="home-access web-billing-only" aria-labelledby="home-access-title">
+    <div class="home-access-head">
+      <div>
+        <p class="hero-eyebrow">Access</p>
+        <h2 id="home-access-title">Free and Premium</h2>
+      </div>
+      <button class="home-access-account" type="button" data-home-target="page-6">Account</button>
+    </div>
+    <div class="home-access-grid">
+      <article class="home-access-card">
+        <h3>Free</h3>
+        <ul>
+          <li>Fiber up to 48ct with 12ct and 16ct tubes</li>
+          <li>Twisted pair up to 50 pair</li>
+          <li>Ethernet CAT 1–2</li>
+        </ul>
+      </article>
+      <article class="home-access-card home-access-card-premium">
+        <h3>Premium</h3>
+        <ul>
+          <li>Fiber up to 6,912ct</li>
+          <li>Twisted pair up to 600 pair</li>
+          <li>Ethernet CAT 1–8.2</li>
+          <li>Coax reference</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <section class="home-guides web-guides-only" aria-labelledby="home-guides-title">
+    <h2 id="home-guides-title" class="hero-eyebrow">Reference Guides</h2>
+    <nav class="home-guides-links" aria-label="Reference Guides">
+      <a href="fiber-color-code.html">Fiber color code</a>
+      <a href="twisted-pair-color-code.html">Twisted pair color code</a>
+      <a href="ethernet-reference.html">Ethernet reference</a>
+      <a href="coax-reference.html">Coax reference</a>
+    </nav>
+  </section>
 
   <div class="home-footer-link">
     <a class="home-link-btn home-link-btn-secondary" href="terms.html">
@@ -531,11 +602,11 @@
 </section>
 
 <nav class="bottom-tabs" aria-label="Primary">
-  <button class="tab-btn active" type="button" data-page-target="page-1">Color Optics</button>
-  <button class="tab-btn" type="button" data-page-target="page-2">Fiber Color Code</button>
-  <button class="tab-btn" type="button" data-page-target="page-3">Twisted Pair</button>
-  <button class="tab-btn" type="button" data-page-target="page-4">Ethernet</button>
-  <button class="tab-btn" type="button" data-page-target="page-5">Coax</button>
+  <button class="tab-btn active" type="button" data-page-target="page-1" aria-label="Home">Home</button>
+  <button class="tab-btn" type="button" data-page-target="page-2" aria-label="Fiber Color Code">Fiber</button>
+  <button class="tab-btn" type="button" data-page-target="page-3" aria-label="Twisted Pair">Twisted Pair</button>
+  <button class="tab-btn" type="button" data-page-target="page-4" aria-label="Ethernet">Ethernet</button>
+  <button class="tab-btn" type="button" data-page-target="page-5" aria-label="Coax">Coax</button>
 </nav>
 
 <script type="module" src="script.js"></script>

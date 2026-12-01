@@ -70,6 +70,16 @@ test("manifest, service worker, and Android target match the closed-test build",
   assert.match(read("android/app/src/main/AndroidManifest.xml"), /co\.coloroptics\.app/);
 });
 
+test("home page keeps purchase cues and SEO guides out of the native shell", () => {
+  const html = read("index.html");
+  const home = html.slice(html.indexOf('id="page-1"'), html.indexOf('id="page-2"'));
+  assert.match(home, /class="home-access web-billing-only"/);
+  assert.match(home, /class="home-guides web-guides-only"/);
+  assert.doesNotMatch(home, /stripe|checkout|\$\s?\d|\bsubscribe\b/i);
+  const css = read("style.css");
+  assert.match(css, /html\[data-native-app="true"\] \.web-billing-only,\s*html\[data-native-app="true"\] \.web-guides-only/);
+});
+
 test("subscription RLS grants no client write policy", () => {
   const schema = read("supabase-schema.sql");
   const migration = read("supabase/migrations/202607160001_production_subscriptions.sql");

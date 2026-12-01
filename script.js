@@ -294,11 +294,11 @@ const ethernetPinColorsA = [
 const ethernetCatalog = {
   cat1: {
     title: "CAT 1",
-    summary: "Legacy voice-grade cabling used for plain old telephone service and very low speed signaling.",
+    summary: "Informal legacy label for POTS voice wiring and very low speed signaling.",
     dataRate: "Up to 1 Mbps",
     bandwidth: "1 MHz",
-    distance: "About 100 m for voice/low-speed legacy use",
-    note: "CAT 1 is not intended for modern Ethernet. This legacy diagram shows a simple single-pair voice path instead of an RJ45 Ethernet pinout.",
+    distance: "Voice runs extend well past 100 m",
+    note: "CAT 1 was never an official TIA/EIA-568 data category and is not intended for modern Ethernet. This legacy diagram shows a simple single-pair voice path instead of an RJ45 Ethernet pinout.",
     diagramTitle: "Legacy Single-Pair Voice/Data",
     diagramType: "legacy",
     legacyPairs: [
@@ -352,8 +352,8 @@ const ethernetCatalog = {
   },
   cat5e: {
     title: "CAT 5e",
-    summary: "Enhanced Category 5 cable commonly used for Gigabit Ethernet in homes and commercial spaces.",
-    dataRate: "1 Gbps",
+    summary: "Enhanced Category 5 cable commonly used for Gigabit and 2.5GBASE-T Ethernet in homes and commercial spaces.",
+    dataRate: "1 Gbps and 2.5GBASE-T up to 100 m",
     bandwidth: "100 MHz",
     distance: "100 m",
     note: "Still one of the most common Ethernet categories in the field.",
@@ -362,8 +362,8 @@ const ethernetCatalog = {
   },
   cat6: {
     title: "CAT 6",
-    summary: "Higher-performance copper cabling used for Gigabit and short-run 10 Gigabit Ethernet.",
-    dataRate: "1 Gbps at 100 m, 10 Gbps to about 55 m",
+    summary: "Higher-performance copper cabling used for Gigabit, 5GBASE-T, and short-run 10 Gigabit Ethernet.",
+    dataRate: "1 Gbps and 5GBASE-T at 100 m, 10 Gbps to about 55 m",
     bandwidth: "250 MHz",
     distance: "100 m typical, 55 m at 10 Gbps",
     note: "Shielding is optional; termination quality matters more at higher speeds.",
@@ -435,11 +435,11 @@ const ethernetCatalog = {
 const coaxCatalog = {
   rg59: {
     title: "RG-59",
-    summary: "Smaller 75 ohm coax commonly seen in older CCTV, legacy video, and shorter low-frequency drops.",
-    dataRate: "Good for SD/HD video and short DOCSIS/video runs",
+    summary: "Smaller 75 ohm coax for legacy CCTV, analog/composite video, and short baseband or SDI runs.",
+    dataRate: "Legacy CCTV, analog/composite video, and short baseband/SDI runs",
     bandwidth: "Up to about 1 GHz",
     distance: "Best on shorter runs, often under 225 ft",
-    note: "Use when flexibility matters more than long reach. Signal loss climbs faster than RG-6 on longer runs.",
+    note: "Use for legacy video where flexibility matters. Modern DOCSIS plants require RG-6 minimum, and RG-59 loss climbs faster on longer runs.",
     diagramTitle: "75 Ohm Legacy Drop Layout",
     impedance: "75 ohm",
     connectors: "BNC or F-type",
@@ -458,7 +458,7 @@ const coaxCatalog = {
     diagramTitle: "75 Ohm Broadband Drop Layout",
     impedance: "75 ohm",
     connectors: "F-type compression",
-    center: "Copper-clad steel center conductor",
+    center: "Copper-clad steel (standard for CATV/DOCSIS) or solid bare copper (required for DC power such as satellite LNBs or PoC cameras)",
     dielectric: "Gas-injected foam dielectric",
     shield: "Foil plus braid shield",
     jacket: "PVC or PE jacket"
@@ -473,7 +473,7 @@ const coaxCatalog = {
     diagramTitle: "Quad Shield 75 Ohm Layout",
     impedance: "75 ohm",
     connectors: "F-type compression",
-    center: "Copper-clad steel center conductor",
+    center: "Copper-clad steel (standard for CATV/DOCSIS) or solid bare copper (required for DC power such as satellite LNBs or PoC cameras)",
     dielectric: "Gas-injected foam dielectric",
     shield: "Dual foil plus dual braid",
     jacket: "PVC or PE jacket"
@@ -517,7 +517,7 @@ const coaxCatalog = {
     note: "Lower loss than RG-58, but heavier and less convenient in tight spaces.",
     diagramTitle: "50 Ohm Medium Feedline Layout",
     impedance: "50 ohm",
-    connectors: "PL-259, N-type, or UHF connectors",
+    connectors: "PL-259 (UHF) or N-type",
     center: "Stranded or solid copper center conductor",
     dielectric: "Foam or solid dielectric",
     shield: "Heavy braid or braid plus foil",
@@ -528,8 +528,8 @@ const coaxCatalog = {
     summary: "Very small 50 ohm coax for short pigtails, compact RF devices, and tight-space internal routing.",
     dataRate: "Short patch leads, antennas, GPS, and compact RF devices",
     bandwidth: "Up to about 1 GHz",
-    distance: "Best on very short runs, often under 20 to 30 ft",
-    note: "Useful where size matters, but attenuation is much higher than larger coax types.",
+    distance: "Short jumpers and pigtails of a few feet (high attenuation, especially at UHF/1 GHz)",
+    note: "Useful where size matters, but attenuation is high, especially at UHF and 1 GHz.",
     diagramTitle: "Miniature 50 Ohm Pigtail Layout",
     impedance: "50 ohm",
     connectors: "SMA, SMB, MCX, or custom pigtails",
@@ -542,15 +542,15 @@ const coaxCatalog = {
     title: "0.500 Hardline",
     summary: "Rigid low-loss trunk or feeder coax used in outside plant, headend, and distribution systems where attenuation must stay low.",
     dataRate: "High-capacity broadband RF distribution and plant transport",
-    bandwidth: "Up to about 1.2 GHz and beyond by system design",
+    bandwidth: "Up to 1.2–1.8 GHz (DOCSIS 3.1 / 4.0 plant design)",
     distance: "Hundreds to thousands of feet with proper amplification design",
     note: "This is plant cable rather than a quick patch lead. Connector prep and bonding are more specialized.",
     diagramTitle: "Hardline Trunk Cable Layout",
     impedance: "75 ohm",
-    connectors: "Seizure screws, hardline connectors, and taps",
+    connectors: "Pin-type hardline connectors (5/8\"-24) and splice blocks",
     center: "Solid copper-clad aluminum center conductor",
     dielectric: "Air-spaced or foam dielectric",
-    shield: "Corrugated aluminum outer conductor",
+    shield: "Smooth, seamless extruded aluminum outer conductor",
     jacket: "Flooded or UV-rated PE jacket"
   }
 };

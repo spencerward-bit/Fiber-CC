@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Color Optics",
   "short_name": "Color Optics",
-  "description": "Field reference for fiber color code, twisted pair, Ethernet, and coax.",
+  "description": "Field reference for fiber, twisted pair, Ethernet, coax, and low voltage.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

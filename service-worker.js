@@ -1,5 +1,5 @@
 import { CACHE_NAME, STATIC_FILES } from "./shared/offline-cache.mjs";
-// color-optics-v8 includes the twisted-pair reference module.
+// color-optics-v9 includes pinout, fiber link, and low-voltage modules.
 
 self.addEventListener("install", event => {
   event.waitUntil(

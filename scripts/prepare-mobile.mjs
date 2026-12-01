@@ -10,6 +10,7 @@ const rootEntriesToCopy = [
   "twisted-pair-color-code.html",
   "ethernet-reference.html",
   "coax-reference.html",
+  "low-voltage-reference.html",
   "privacy.html",
   "terms.html",
   "delete-account.html",

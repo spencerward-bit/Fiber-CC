@@ -118,9 +118,9 @@
           Sign in with a premium-enabled account to unlock the full Color Optics library.
         </p>
         <p id="account-access-details" class="account-access-details">
-          Free access includes Fiber up to 48ct with 12ct tubes, Twisted Pair up to 50 pair,
-          Ethernet CAT 1 and CAT 2 plus T568A and T568B pinouts, Wiegand and basic thermostat colors,
-          and no Coax access.
+          Free access includes Fiber up to 48ct on TIA-598 and European standards, with 12ct tubes
+          and the TIA 16-color ribbon, Twisted Pair up to 50 pair, Ethernet CAT 1 and CAT 2 plus
+          T568A and T568B pinouts, Wiegand and basic thermostat colors, and no Coax access.
         </p>
       </div>
       <div class="account-subscription-card">
@@ -131,7 +131,7 @@
           and future mobile apps when signed in.
         </p>
         <ul class="home-list">
-          <li>Full Fiber cable sizes, connectors, MPO polarity, and link loss</li>
+          <li>Full Fiber cable sizes on every color standard, plus connectors, MPO polarity, and link loss</li>
           <li>Full Twisted Pair binder counts</li>
           <li>Full Ethernet categories, PoE, and RJ11</li>
           <li>Full Coax reference access</li>
@@ -163,7 +163,7 @@
       <span style="background:#FF7A00"></span>
       <span style="background:#009E49"></span>
       <span style="background:#6E3B1E"></span>
-      <span style="background:#7A7A7A"></span>
+      <span style="background:#666666"></span>
       <span style="background:#F2F2F2"></span>
       <span style="background:#D50000"></span>
       <span style="background:#111111"></span>
@@ -189,8 +189,8 @@
         <span class="hero-stat-label">Fiber</span>
       </article>
       <article class="hero-stat-card">
-        <span class="hero-stat-value">12 &amp; 16</span>
-        <span class="hero-stat-label">TIA-598</span>
+        <span class="hero-stat-value">6 codes</span>
+        <span class="hero-stat-label">Fiber standards</span>
       </article>
       <article class="hero-stat-card">
         <span class="hero-stat-value">3,600-pair</span>
@@ -210,7 +210,7 @@
         <span style="background:#FF7A00"></span>
         <span style="background:#009E49"></span>
         <span style="background:#6E3B1E"></span>
-        <span style="background:#7A7A7A"></span>
+        <span style="background:#666666"></span>
         <span style="background:#F2F2F2"></span>
         <span style="background:#D50000"></span>
         <span style="background:#111111"></span>
@@ -225,7 +225,7 @@
           <span class="home-tool-badge">6,912ct</span>
         </div>
         <h3><button class="home-tool-hit" type="button" data-home-target="page-2" aria-describedby="home-fiber-blurb">Fiber Color Code</button></h3>
-        <p id="home-fiber-blurb">Color code, connectors, and link loss.</p>
+        <p id="home-fiber-blurb">TIA-598 and European color codes, connectors, and link loss.</p>
       </div>
     </article>
 
@@ -301,7 +301,7 @@
       <article class="home-access-card">
         <h3>Free</h3>
         <ul>
-          <li>Fiber up to 48ct with 12ct and 16ct tubes</li>
+          <li>Fiber up to 48ct on TIA-598 and European standards, with 12ct and 16ct tubes</li>
           <li>Twisted pair up to 50 pair</li>
           <li>Ethernet CAT 1–2 and T568A / T568B</li>
           <li>Wiegand colors and basic thermostat terminals</li>
@@ -310,7 +310,7 @@
       <article class="home-access-card home-access-card-premium">
         <h3>Premium</h3>
         <ul>
-          <li>Fiber up to 6,912ct, connectors, MPO, and link loss</li>
+          <li>Fiber up to 6,912ct on every color standard, plus connectors, MPO, and link loss</li>
           <li>Twisted pair up to 3,600-pair</li>
           <li>Ethernet CAT 1–8.2, PoE, and RJ11</li>
           <li>Coax reference</li>
@@ -409,14 +409,24 @@
       </select>
     </div>
 
-    <label for="tube-size">Tube Size</label>
-    <select id="tube-size">
-      <option value="12">12ct tubes</option>
-      <option value="24">24ct tubes</option>
-      <option value="36">36ct tubes</option>
-      <option value="144">144ct tubes</option>
-      <option value="288">288ct tubes</option>
-    </select>
+    <div class="fiber-control-row">
+      <div class="fiber-control">
+        <label for="fiber-standard">Standard</label>
+        <select id="fiber-standard" aria-describedby="fiber-sequence-description">
+          <option value="tia-598" selected>TIA-598 (US / Int'l)</option>
+        </select>
+      </div>
+      <div class="fiber-control">
+        <label for="tube-size">Tube Size</label>
+        <select id="tube-size">
+          <option value="12">12ct tubes</option>
+          <option value="24">24ct tubes</option>
+          <option value="36">36ct tubes</option>
+          <option value="144">144ct tubes</option>
+          <option value="288">288ct tubes</option>
+        </select>
+      </div>
+    </div>
   </div>
 
   <div class="fiber-sequence-panel">
@@ -442,10 +452,11 @@
       </button>
     </div>
     <div class="fiber-sequence-copy">
-      <strong id="fiber-sequence-title">TIA-598 12-color sequence</strong>
+      <strong id="fiber-sequence-title">TIA-598 (US / Int'l)</strong>
       <p id="fiber-sequence-description">
-        Standard 12-color fiber order used across the current cable and tube reference.
+        US and international. Fibers and tubes 13–24 repeat with a black ring, 25–36 with a double ring, and black keeps a contrasting ring.
       </p>
+      <div id="fiber-standard-swatches" class="fiber-standard-swatches" aria-hidden="true"></div>
       <p id="fiber-sequence-preview">
         Blue, Orange, Green, Brown, Slate, White, Red, Black, Yellow, Violet, Rose, Aqua
       </p>

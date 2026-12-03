@@ -54,7 +54,7 @@ export function nativeAccountCopy({ isPremium, status, periodLabel }) {
   return {
     badge: "Free Access",
     accessCopy: "Sign in with an account that already includes Premium to open the full library on this device.",
-    details: "Free access includes Fiber up to 48ct with 12ct tubes and 1-ribbon 16ct, Twisted Pair up to 50 pair, Ethernet CAT 1 and CAT 2 plus T568A and T568B pinouts, Wiegand and basic thermostat colors, and no Coax access.",
+    details: "Free access includes Fiber up to 48ct on TIA-598 and European standards, with 12ct tubes and the TIA 16-color ribbon, Twisted Pair up to 50 pair, Ethernet CAT 1 and CAT 2 plus T568A and T568B pinouts, Wiegand and basic thermostat colors, and no Coax access.",
     planTitle: "Color Optics Premium",
     planCopy: "The full Fiber, Twisted Pair, Ethernet, Coax, and Low Voltage library is included with accounts that already have Premium.",
   };

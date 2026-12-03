@@ -30,51 +30,19 @@ import {
   superUnitsForPairs
 } from "./shared/twisted-pair.mjs";
 import { applyReferenceAccess, mountReferenceViews } from "./shared/reference-ui.mjs";
+import {
+  DEFAULT_FIBER_STANDARD,
+  FIBER_STANDARDS,
+  FIBER_SWATCHES,
+  TIA_RIBBON_EXTRAS,
+  colorForPosition,
+  getFiberStandard
+} from "./shared/fiber-standards.mjs";
 
 const tubeSizeSelect = document.getElementById("tube-size");
+const fiberStandardSelect = document.getElementById("fiber-standard");
+const fiberStandardSwatches = document.getElementById("fiber-standard-swatches");
 let fibersPerTube = parseInt(tubeSizeSelect.value);
-
-const tubeColors = [
-  "Blue", "Orange", "Green", "Brown",
-  "Slate", "White", "Red", "Black",
-  "Yellow", "Violet", "Rose", "Aqua"
-];
-
-const fiberColors = [...tubeColors];
-
-const extendedFiberColors = [
-  ...fiberColors,
-  "Olive",
-  "Magenta",
-  "Tan",
-  "Lime"
-];
-
-const fiberSequences = {
-  "12": fiberColors,
-  "16": extendedFiberColors
-};
-
-const fiberColorMap = {
-  Blue: "#0057B8",
-  Orange: "#FF7A00",
-  Green: "#009E49",
-  Brown: "#6E3B1E",
-  Slate: "#7A7A7A",
-  White: "#F2F2F2",
-  Red: "#D50000",
-  Black: "#000000",
-  Yellow: "#FFD500",
-  Violet: "#8A2BE2",
-  Rose: "#FF4F9A",
-  Aqua: "#00B3B8",
-  Olive: "#708238",
-  Magenta: "#D0008F",
-  Tan: "#C79A63",
-  Lime: "#9BE000"
-};
-
-const darkColors = new Set(["Blue", "Brown", "Slate", "Red", "Black", "Violet", "Olive", "Magenta"]);
 const STORAGE_KEY = "fiberColorMapState";
 
 const map = document.getElementById("fiber-map");
@@ -262,6 +230,8 @@ const fiberTubeCatalog = {
 };
 const FREE_ACCESS_LIMITS = {
   maxFiberCable: 48,
+  // TIA-598 and every European standard share this fiber-count cap.
+  // The 16-color ribbon stays on TIA-598 and is still limited to 16ct when free.
   allowedTubeSizesBySequence: {
     "12": [12],
     "16": [16]
@@ -598,21 +568,12 @@ let ethernetView = "specs";
 let fiberView = "color";
 let lvView = "access";
 let activeFiberSequence = "12";
-
-const fiberSequenceMeta = {
-  "12": {
-    title: "TIA-598 12-color sequence",
-    description: "Standard 12-color fiber order used across the current cable and tube reference."
-  },
-  "16": {
-    title: "16-color sequence",
-    description: "16-color ribbon order for 16ct ribbon builds, using ribbon-based tube sizes and a 16-fiber repeat sequence."
-  }
-};
+let activeFiberStandard = DEFAULT_FIBER_STANDARD;
 
 const defaultState = {
   currentPage: "page-1",
   theme: "dark",
+  fiberStandard: DEFAULT_FIBER_STANDARD,
   fiberSequence: "12",
   fiberCount: fiberCountSelect.value,
   tubeSize: tubeSizeSelect.value,
@@ -639,6 +600,7 @@ function getCurrentState() {
   return {
     currentPage: currentPageId,
     theme: document.documentElement.dataset.theme === "sunlight" ? "sunlight" : "dark",
+    fiberStandard: activeFiberStandard,
     fiberSequence: activeFiberSequence,
     fiberCount: fiberCountSelect.value,
     tubeSize: tubeSizeSelect.value,
@@ -724,21 +686,85 @@ function saveState() {
   void saveCloudState(state);
 }
 
-function getActiveFiberSequence() {
-  return fiberSequences[activeFiberSequence] ?? fiberSequences["12"];
+function currentStandard() {
+  return getFiberStandard(activeFiberStandard);
 }
 
-function getActiveFiberSequenceMeta() {
-  return fiberSequenceMeta[activeFiberSequence] ?? fiberSequenceMeta["12"];
+function paletteFor(role) {
+  const standard = currentStandard();
+
+  if (activeFiberSequence === "16" && standard.allowsRibbon16) {
+    return [...getFiberStandard(DEFAULT_FIBER_STANDARD).colors, ...TIA_RIBBON_EXTRAS];
+  }
+
+  if (role === "tube" && standard.tubeColors) {
+    return standard.tubeColors;
+  }
+
+  return standard.colors;
+}
+
+function paintColor(position, role) {
+  return colorForPosition(currentStandard(), position, role, {
+    palette: paletteFor(role),
+    clearRepeatBlack: activeFiberSequence === "16" ? false : currentStandard().clearRepeatBlack
+  });
+}
+
+function colorClassName(name) {
+  return `color-${String(name).toLowerCase().replace(/\s+/g, "-")}`;
+}
+
+function edgeForColor(name) {
+  return FIBER_SWATCHES[name]?.ink === "#FFFFFF" ? "edge-paper" : "edge-ink";
+}
+
+function getActiveFiberSequence() {
+  return paletteFor("fiber");
 }
 
 function getFiberColorName(tubeNumber, fiberNumber) {
-  const activeSequenceColors = getActiveFiberSequence();
-
   return {
-    tubeColor: activeSequenceColors[(tubeNumber - 1) % activeSequenceColors.length],
-    fiberColor: activeSequenceColors[(fiberNumber - 1) % activeSequenceColors.length]
+    tubeColor: paintColor(tubeNumber, "tube")?.name,
+    fiberColor: paintColor(fiberNumber, "fiber")?.name
   };
+}
+
+function renderStandardSwatches(colorNames) {
+  if (!fiberStandardSwatches) {
+    return;
+  }
+
+  fiberStandardSwatches.replaceChildren();
+  colorNames.forEach(name => {
+    const swatch = FIBER_SWATCHES[name];
+    const dot = document.createElement("span");
+    dot.className = "fiber-standard-swatch";
+    dot.title = name;
+    if (swatch) {
+      dot.style.background = swatch.hex;
+    }
+    fiberStandardSwatches.append(dot);
+  });
+}
+
+function rebuildFiberStandardOptions() {
+  if (!fiberStandardSelect) {
+    return;
+  }
+
+  const selected = fiberStandardSelect.value;
+  fiberStandardSelect.replaceChildren();
+  FIBER_STANDARDS.forEach(standard => {
+    const option = document.createElement("option");
+    option.value = standard.id;
+    option.textContent = standard.name;
+    fiberStandardSelect.append(option);
+  });
+
+  if (FIBER_STANDARDS.some(standard => standard.id === selected)) {
+    fiberStandardSelect.value = selected;
+  }
 }
 
 function updateFiberSequenceCopy() {
@@ -746,17 +772,33 @@ function updateFiberSequenceCopy() {
     return;
   }
 
-  const meta = getActiveFiberSequenceMeta();
-  fiberSequenceTitle.textContent = meta.title;
-  fiberSequenceDescription.textContent = meta.description;
-  fiberSequencePreview.textContent = getActiveFiberSequence().join(", ");
+  const standard = currentStandard();
+  const colors = getActiveFiberSequence();
+
+  if (activeFiberSequence === "16") {
+    fiberSequenceTitle.textContent = "TIA-598 16-color ribbon";
+    fiberSequenceDescription.textContent = "Ribbon order for 16-fiber ribbons. International standards stay on the 12-color sequence and use ring marks past 12.";
+  } else {
+    fiberSequenceTitle.textContent = standard.name;
+    fiberSequenceDescription.textContent = standard.note;
+  }
+
+  fiberSequencePreview.textContent = colors.join(", ");
+  renderStandardSwatches(colors);
+  if (fiberColorView) {
+    fiberColorView.dataset.fiberStandard = standard.id;
+  }
 }
 
 function updateFiberSequenceButtons() {
+  const ribbonAllowed = currentStandard().allowsRibbon16;
   fiberSequenceButtons.forEach(button => {
     const isActive = button.dataset.fiberSequence === activeFiberSequence;
+    const blocked = button.dataset.fiberSequence === "16" && !ribbonAllowed;
     button.classList.toggle("active", isActive);
     button.setAttribute("aria-pressed", isActive ? "true" : "false");
+    button.disabled = blocked;
+    button.title = blocked ? "The 16-color ribbon is part of TIA-598." : "";
   });
 
   updateFiberSequenceCopy();
@@ -791,7 +833,11 @@ function ensureFiberSequenceVisibility(sequence) {
 }
 
 function setFiberSequence(nextSequence, options = {}) {
-  const normalizedSequence = fiberSequences[nextSequence] ? nextSequence : "12";
+  if (nextSequence === "16" && !currentStandard().allowsRibbon16) {
+    return;
+  }
+
+  const normalizedSequence = nextSequence === "16" ? "16" : "12";
   const { preserveSelection = true, shouldSave = true } = options;
   const selectedTotal = preserveSelection
     ? document.querySelector(".fiber.active")?.dataset.total ?? null
@@ -813,6 +859,42 @@ function setFiberSequence(nextSequence, options = {}) {
   }
 
   updateFiberPresetUI();
+
+  if (shouldSave) {
+    saveState();
+  }
+}
+
+function setFiberStandard(nextId, options = {}) {
+  const { preserveSelection = true, shouldSave = true } = options;
+  const next = getFiberStandard(nextId).id;
+  const selectedTotal = preserveSelection
+    ? document.querySelector(".fiber.active")?.dataset.total ?? null
+    : null;
+
+  activeFiberStandard = next;
+  if (fiberStandardSelect) {
+    fiberStandardSelect.value = next;
+  }
+
+  if (activeFiberSequence === "16" && !currentStandard().allowsRibbon16) {
+    activeFiberSequence = "12";
+  }
+
+  rebuildTubeSizeOptions(activeFiberSequence);
+  ensureFiberSequenceVisibility(activeFiberSequence);
+  syncTubeSizeOptions(parseInt(fiberCountSelect.value), tubeSizeSelect.value);
+  updateFiberSequenceButtons();
+  renderMap(parseInt(fiberCountSelect.value));
+
+  if (selectedTotal) {
+    restoreSavedSelection(selectedTotal);
+  } else {
+    updateInfoBar();
+  }
+
+  updateFiberPresetUI();
+  renderRecentList("fiber");
 
   if (shouldSave) {
     saveState();
@@ -1105,7 +1187,7 @@ function refreshAccountAccessUI() {
     : "Sign in with a premium-enabled account to unlock the full Color Optics library.";
   accountAccessDetails.textContent = premium
     ? premiumDetails
-    : "Free access includes Fiber up to 48ct with 12ct tubes and 1-ribbon 16ct, Twisted Pair up to 50 pair, Ethernet CAT 1 and CAT 2 plus T568A and T568B pinouts, Wiegand and basic thermostat colors, and no Coax access.";
+    : "Free access includes Fiber up to 48ct on TIA-598 and European standards, with 12ct tubes and the TIA 16-color ribbon, Twisted Pair up to 50 pair, Ethernet CAT 1 and CAT 2 plus T568A and T568B pinouts, Wiegand and basic thermostat colors, and no Coax access.";
   accountPlanTitle.textContent = premium ? "Premium Active" : "Color Optics Premium";
   accountPlanCopy.textContent = premium
     ? "This account is already unlocked for the full reference library across supported devices when signed in."
@@ -1138,7 +1220,7 @@ function refreshFiberControls(accessMessage = "") {
   }
 
   fiberAccessNote.classList.remove("hidden");
-  fiberAccessCopy.textContent = accessMessage || "Free access includes Fiber cables up to 48ct, 12ct tubes for the 12-color sequence, and 1-ribbon 16ct for the 16-color sequence. Sign in with premium access to unlock larger cable and tube sizes.";
+  fiberAccessCopy.textContent = accessMessage || "Free access includes every color standard up to 48ct, with 12ct tubes. The 16-color ribbon is included on TIA-598. Sign in with premium access to unlock larger cable and tube sizes.";
 }
 
 function refreshPairControls(accessMessage = "") {
@@ -1491,6 +1573,7 @@ function selectFiber(target, options = {}) {
   const tubeNumber = parseInt(tube, 10);
   const fiberNumber = parseInt(fiber, 10);
   const unitLabel = activeFiberSequence === "16" ? "Ribbon" : "Tube";
+  const standard = currentStandard();
   const { tubeColor, fiberColor } = getFiberColorName(tubeNumber, fiberNumber);
   const detail = describeFiberDetail({
     total,
@@ -1498,11 +1581,12 @@ function selectFiber(target, options = {}) {
     fiber: fiberNumber,
     tubeColor,
     fiberColor,
-    tubePattern: tracerPattern(tubeNumber, getActiveFiberSequence().length).label,
+    tubePattern: tracerPattern(tubeNumber, paletteFor("tube").length).label,
     fiberPattern: tracerPattern(fiberNumber, getFiberRowSize()).label,
     ribbonMarks: describeRibbonMarks(tubeNumber),
     unitLabel
   });
+  detail.rows.unshift({ label: "Standard", value: standard.short });
 
   clearActiveFibers();
   closeAllTubes();
@@ -1514,9 +1598,13 @@ function selectFiber(target, options = {}) {
   fillInfoBar(infoBar, detail, "Tap a fiber");
 
   if (shouldRecord) {
+    const recentId = standard.id === DEFAULT_FIBER_STANDARD
+      ? `fiber:${total}`
+      : `fiber:${standard.id}:${total}`;
     recordRecent("fiber", {
-      id: `fiber:${total}`,
+      id: recentId,
       total: Number(total),
+      standard: standard.id,
       label: String(total),
       detail: detail.rows.map(row => `${row.label} ${row.value}`).join(" · ")
     });
@@ -1870,23 +1958,25 @@ function renderMap(totalFibers) {
   map.innerHTML = "";
 
   const tubeCount = Math.ceil(totalFibers / fibersPerTube);
-  const activeSequenceColors = getActiveFiberSequence();
   const rowSize = getFiberRowSize();
+  const tubeCycle = paletteFor("tube").length;
 
   for (let tubeIndex = 0; tubeIndex < tubeCount; tubeIndex++) {
-    const tubeColor = activeSequenceColors[tubeIndex % activeSequenceColors.length];
-    const tubeTextColor = darkColors.has(tubeColor) ? "#FFFFFF" : "#111111";
     const tubeNumber = tubeIndex + 1;
-    const tubePattern = tracerPattern(tubeNumber, activeSequenceColors.length);
+    const tubePaint = paintColor(tubeNumber, "tube");
+    const tubeColor = tubePaint?.name || "Blue";
+    const tubeTextColor = tubePaint?.ink || "#16191D";
+    const tubePattern = tracerPattern(tubeNumber, tubeCycle);
     const unitLabel = activeFiberSequence === "16" ? "Ribbon" : "Tube";
 
     const tubeDiv = document.createElement("div");
     tubeDiv.className = "tube";
-    tubeDiv.style.borderColor = fiberColorMap[tubeColor];
+    tubeDiv.dataset.color = tubeColor;
+    tubeDiv.style.borderColor = tubePaint?.hex || "#0057B8";
 
     const title = document.createElement("div");
-    title.className = `tube-title ${fiberEdgeClass(tubeColor)}`;
-    title.style.background = fiberColorMap[tubeColor];
+    title.className = `tube-title ${edgeForColor(tubeColor)}`;
+    title.style.background = tubePaint?.hex || "#0057B8";
     title.style.color = tubeTextColor;
     title.innerHTML = `
       <span class="tube-title-label">${unitLabel} ${tubeNumber} - ${tubeColor}</span>
@@ -1920,20 +2010,23 @@ function renderMap(totalFibers) {
         tubeDiv.appendChild(row);
       }
 
-      const fiberColor = activeSequenceColors[fiberIndex % activeSequenceColors.length];
       const fiberNumberInTube = fiberIndex + 1;
+      const fiberPaint = paintColor(fiberNumberInTube, "fiber");
+      const fiberColor = fiberPaint?.name || "Blue";
       const fiberPattern = tracerPattern(fiberNumberInTube, rowSize);
 
       const fiber = document.createElement("div");
-      fiber.className = `fiber color-${fiberColor.toLowerCase()} ${fiberEdgeClass(fiberColor)} tracer-${fiberPattern.id}`;
+      fiber.className = `fiber ${colorClassName(fiberColor)} ${edgeForColor(fiberColor)} tracer-${fiberPattern.id}`;
       fiber.dataset.tube = tubeIndex + 1;
       fiber.dataset.fiber = fiberIndex + 1;
       fiber.dataset.total =
         tubeIndex * fibersPerTube + fiberIndex + 1;
+      fiber.dataset.color = fiberColor;
       fiber.dataset.tracer = fiberPattern.label;
       fiber.title = `${fiberColor} · ${fiberPattern.label}`;
 
-      fiber.style.background = fiberColorMap[fiberColor];
+      fiber.style.background = fiberPaint?.hex || "#0057B8";
+      fiber.style.color = fiberPaint?.ink || "#16191D";
       fiber.textContent = fiberIndex + 1;
 
       if (fiberNumberInTube > rowSize * 3) {
@@ -2018,7 +2111,7 @@ function applyState(state) {
   const allowedFiberSizes = getAllowedFiberSizes();
   const allowedPairOptions = getAllowedPairCounts();
   const allowedEthernetCategories = getAllowedEthernetCategories();
-  const nextFiberSequence = fiberSequences[state.fiberSequence] ? state.fiberSequence : defaultState.fiberSequence;
+  const nextFiberSequence = state.fiberSequence === "16" ? "16" : "12";
   const totalFibers = pickClosestAllowedValue(allowedFiberSizes, state.fiberCount);
   const totalPairs = pickClosestAllowedValue(allowedPairOptions, state.pairCount);
   const ethernetCategory = allowedEthernetCategories.includes(state.ethernetCategory)
@@ -2028,8 +2121,16 @@ function applyState(state) {
 
   applyTheme(state.theme, { shouldSave: false });
   setCurrentPage(state.currentPage, false, { recordHistory: false });
+  activeFiberStandard = getFiberStandard(state.fiberStandard).id;
   activeFiberSequence = nextFiberSequence;
-  rebuildTubeSizeOptions(nextFiberSequence);
+  if (activeFiberSequence === "16" && !currentStandard().allowsRibbon16) {
+    activeFiberSequence = "12";
+  }
+  rebuildFiberStandardOptions();
+  if (fiberStandardSelect) {
+    fiberStandardSelect.value = activeFiberStandard;
+  }
+  rebuildTubeSizeOptions(activeFiberSequence);
   updateFiberSequenceButtons();
   fiberCountSelect.value = String(totalFibers);
   jumpTubeInput.value = state.jumpTube;
@@ -2463,6 +2564,10 @@ tubeSizeSelect.addEventListener("change", () => {
   renderMap(parseInt(fiberCountSelect.value));
   updateInfoBar();
   saveState();
+});
+
+fiberStandardSelect?.addEventListener("change", () => {
+  setFiberStandard(fiberStandardSelect.value);
 });
 
 fiberSequenceButtons.forEach(button => {
@@ -3154,9 +3259,20 @@ function renderRecentList(kind) {
     const open = document.createElement("button");
     open.type = "button";
     open.className = "recent-open";
-    open.textContent = entry.label;
     open.title = entry.detail || entry.label;
-    open.setAttribute("aria-label", `${kind === "fiber" ? "Jump to fiber" : "Jump to pair"} ${entry.label}`);
+    const openLabel = document.createElement("span");
+    openLabel.textContent = entry.label;
+    open.append(openLabel);
+    if (kind === "fiber" && entry.standard && entry.standard !== DEFAULT_FIBER_STANDARD) {
+      const badge = document.createElement("span");
+      badge.className = "recent-standard";
+      badge.textContent = getFiberStandard(entry.standard).short;
+      open.append(badge);
+    }
+    const standardLabel = kind === "fiber" && entry.standard && entry.standard !== DEFAULT_FIBER_STANDARD
+      ? `${getFiberStandard(entry.standard).short} `
+      : "";
+    open.setAttribute("aria-label", `${kind === "fiber" ? "Jump to fiber" : "Jump to pair"} ${standardLabel}${entry.label}`);
     open.addEventListener("click", () => {
       openRecent(kind, entry);
     });
@@ -3178,6 +3294,10 @@ function renderRecentList(kind) {
 
 function openRecent(kind, entry) {
   if (kind === "fiber") {
+    const standardId = entry.standard || DEFAULT_FIBER_STANDARD;
+    if (standardId !== activeFiberStandard) {
+      setFiberStandard(standardId, { preserveSelection: false, shouldSave: false });
+    }
     jumpTotalInput.value = String(entry.total);
     jumpToTotalFiber({ notify: true });
     return;

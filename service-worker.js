@@ -1,5 +1,5 @@
 import { CACHE_NAME, STATIC_FILES } from "./shared/offline-cache.mjs";
-// color-optics-v9 includes pinout, fiber link, and low-voltage modules.
+// color-optics-v10 includes international fiber color standards.
 
 self.addEventListener("install", event => {
   event.waitUntil(

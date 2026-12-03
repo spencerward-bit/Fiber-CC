@@ -6,7 +6,7 @@ import { CACHE_NAME, STATIC_FILES } from "../shared/offline-cache.mjs";
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
 test("new reference modules are precached and the pages expose their switchers", () => {
-  assert.equal(CACHE_NAME, "color-optics-v9");
+  assert.equal(CACHE_NAME, "color-optics-v10");
   for (const file of [
     "shared/modular-jacks.mjs",
     "shared/fiber-link.mjs",

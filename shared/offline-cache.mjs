@@ -1,4 +1,4 @@
-export const CACHE_NAME = "color-optics-v9";
+export const CACHE_NAME = "color-optics-v10";
 
 /** Core field assets. `./` is the app shell for offline navigation. */
 export const STATIC_FILES = [
@@ -20,6 +20,7 @@ export const STATIC_FILES = [
   "./shared/twisted-pair.mjs",
   "./shared/modular-jacks.mjs",
   "./shared/fiber-link.mjs",
+  "./shared/fiber-standards.mjs",
   "./shared/low-voltage.mjs",
   "./shared/reference-ui.mjs",
   "./shared/offline-cache.mjs",
